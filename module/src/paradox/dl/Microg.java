@@ -8,6 +8,7 @@ public final class Microg {
   public static boolean installed(Context c){ try { c.getPackageManager().getPackageInfo(PKG,0); return true; } catch (Throwable t){ return false; } }
   /** At most once per app start (process). Never blocks, never exits. */
   public static void missing(final Activity a){
+    CrashLog.install(a); // v10.22: keep the reason of a crash, hand it over on the next start
     if (!Guard.check(a)) return; // anti-tamper: modified/re-signed copies stop here
     Ultra.init(a); // v10.13: YouTube Ultra settings + Shorts tracking (never throws)
     try { if (a==null || offeredThisStart) return; offeredThisStart=true;
