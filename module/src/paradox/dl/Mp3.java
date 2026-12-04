@@ -4,6 +4,11 @@ import java.io.*; import java.nio.ByteBuffer;
  *  File layout: ID3v2 tag, then CBR MP3 frames; the first frame is LAME's "Info" frame (exact duration for seeking), rewritten at the end. */
 public final class Mp3 {
   static native long nOpen(int sampleRate, int channels, int kbps, int quality);
+  /** flags: 1 = bit reservoir off (self-contained frames for parallel encoding), 2 = reserve the Info frame. */
+  static native long nOpen2(int sampleRate, int channels, int kbps, int quality, int flags);
+  static native int nDelay(long h);
+  /** LAME -q 5 (its standard speed/quality point); v10.21 used -q 2, about twice as slow for no audible gain at these bitrates. */
+  public static final int QUALITY=5;
   /** pcm: direct buffer of interleaved samples (16-bit signed, or 32-bit float when isFloat); returns MP3 bytes written to out, or negative on error. */
   static native int nEncode(long h, ByteBuffer pcm, int offset, int bytes, int channels, boolean isFloat, byte[] out);
   static native int nFlush(long h, byte[] out);
@@ -22,7 +27,7 @@ public final class Mp3 {
     final RandomAccessFile f; long h; final long audioStart; byte[] out=new byte[256*1024]; long pcmBytes; boolean closed;
     public Encoder(File file, int sampleRate, int channels, int kbps, byte[] id3) throws IOException {
       if (!load()) throw new IOException("MP3 encoder not available on this phone ("+loadError+")");
-      h=nOpen(sampleRate, Math.max(1,channels), kbps, 2); if (h==0) throw new IOException("MP3 encoder can't take "+sampleRate+" Hz / "+channels+" ch at "+kbps+" kbps");
+      h=nOpen(sampleRate, Math.max(1,channels), kbps, QUALITY); if (h==0) throw new IOException("MP3 encoder can't take "+sampleRate+" Hz / "+channels+" ch at "+kbps+" kbps");
       f=new RandomAccessFile(file,"rw"); f.setLength(0); if (id3!=null) f.write(id3); audioStart=f.getFilePointer(); }
     /** Interleaved PCM from a direct buffer (MediaCodec output buffers are direct). */
     public void pcm(ByteBuffer direct, int offset, int bytes, int channels, boolean isFloat) throws IOException {

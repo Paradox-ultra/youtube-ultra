@@ -13,7 +13,7 @@ echo "$LAME_SHA  $TGZ" | sha256sum -c --quiet
 [ -d "$DEPS/lame-3.100" ] || tar -xzf "$TGZ" -C "$DEPS"
 L="$DEPS/lame-3.100"
 SRCS="$(ls "$L"/libmp3lame/*.c) $ROOT/module/jni/paradox_mp3.c"
-CFLAGS="-O2 -fPIC -fvisibility=hidden -DSTDC_HEADERS -DHAVE_STDINT_H -DHAVE_LIMITS_H -Dieee754_float32_t=float -w -I$L/include -I$L/libmp3lame"
+CFLAGS="-O3 -fPIC -fvisibility=hidden -DSTDC_HEADERS -DHAVE_STDINT_H -DHAVE_LIMITS_H -Dieee754_float32_t=float -w -I$L/include -I$L/libmp3lame"
 build() { # $1 out dir, $2 cc, $3 extra flags, $4 strip
   mkdir -p "$1"; $2 $CFLAGS $3 -shared -o "$1/libparadoxmp3.so" $SRCS -lm -Wl,--gc-sections -Wl,-z,max-page-size=16384 -Wl,--build-id=none
   [ -n "${4:-}" ] && "$4" --strip-unneeded "$1/libparadoxmp3.so"; ls -la "$1/libparadoxmp3.so"; }

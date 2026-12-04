@@ -10,7 +10,8 @@
 
 JNIEXPORT jstring JNICALL J(nVersion)(JNIEnv *env, jclass c) { return (*env)->NewStringUTF(env, get_lame_version()); }
 
-JNIEXPORT jlong JNICALL J(nOpen)(JNIEnv *env, jclass c, jint rate, jint channels, jint kbps, jint quality) {
+/* flags: 1 = bit reservoir off (every frame self-contained, so frames from parallel encoders can be joined), 2 = reserve the Info frame */
+static jlong open2(jint rate, jint channels, jint kbps, jint quality, jint flags) {
   lame_t g = lame_init(); if (!g) return 0;
   int ch = channels >= 2 ? 2 : 1;
   lame_set_in_samplerate(g, rate);
@@ -20,10 +21,14 @@ JNIEXPORT jlong JNICALL J(nOpen)(JNIEnv *env, jclass c, jint rate, jint channels
   lame_set_brate(g, kbps);
   lame_set_quality(g, quality);
   lame_set_write_id3tag_automatic(g, 0);   /* the Java side writes the ID3v2 tag */
-  lame_set_bWriteVbrTag(g, 1);              /* reserve the first frame for the Info tag */
+  lame_set_bWriteVbrTag(g, (flags & 2) ? 1 : 0);   /* reserve the first frame for the Info tag */
+  if (flags & 1) lame_set_disable_reservoir(g, 1);
   if (lame_init_params(g) < 0) { lame_close(g); return 0; }
   return (jlong)(intptr_t)g;
 }
+JNIEXPORT jlong JNICALL J(nOpen)(JNIEnv *env, jclass c, jint rate, jint channels, jint kbps, jint quality) { return open2(rate, channels, kbps, quality, 2); }
+JNIEXPORT jlong JNICALL J(nOpen2)(JNIEnv *env, jclass c, jint rate, jint channels, jint kbps, jint quality, jint flags) { return open2(rate, channels, kbps, quality, flags); }
+JNIEXPORT jint JNICALL J(nDelay)(JNIEnv *env, jclass c, jlong h) { lame_t g = (lame_t)(intptr_t)h; return g ? lame_get_encoder_delay(g) : -1; }
 
 /* Down-mixes >2 channels to stereo (Android order FL FR FC LFE BL BR ...): L = FL + 0.707 FC (+ 0.707 BL), normalised; LFE dropped.
  * Returns a malloc'd interleaved stereo buffer (same sample type) or NULL. */

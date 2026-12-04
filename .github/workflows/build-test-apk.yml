@@ -52,6 +52,8 @@ jobs:
           grep '^FAIL' head.txt | sort > hf.txt || true; grep '^FAIL' base.txt | sort > bf.txt || true
           echo "== failures only in this build:"; comm -23 hf.txt bf.txt | tee extra.txt
           grep -q "passed" head.txt; [ ! -s extra.txt ]
+      - name: MP3 tests (real LAME, parallel vs one encoder)
+        run: bash module/test/mp3.sh
       - name: Signing key
         env:
           KS_B64: ${{ secrets.YTU_KEYSTORE_B64 }}
@@ -78,8 +80,11 @@ jobs:
           sed -i -E "s/(CERT_SHA256=\")[0-9a-f]{64}(\")/\1$SHA\2/" module/src/paradox/dl/Guard.java
           grep -q "$SHA" module/src/paradox/dl/Guard.java
           echo "CERT_SHA=$SHA" >> "$GITHUB_ENV"; echo "certificate SHA-256: $SHA"
-      - name: Build module dex
-        run: scripts/build-module.sh
+      - name: Build module dex and MP3 encoder
+        run: |
+          scripts/build-module.sh
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          scripts/build-native.sh
       - name: Rebuild the APK with the new module
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
@@ -91,6 +96,7 @@ jobs:
           unzip -p "$W/$BASE_APK" classes13.dex | grep -a -q 'Lparadox/dl/Guard;'
           cp build/module/classes.dex "$W/app/classes13.dex"
           rm -rf "$W/app/unknown/paradox"; mkdir -p "$W/app/unknown"; cp -r build/module/res/paradox "$W/app/unknown/"
+          for abi in arm64-v8a armeabi-v7a; do cp build/native/$abi/libparadoxmp3.so "$W/app/lib/$abi/"; done
           # only the versionCode changes. versionName MUST stay the stock YouTube version (20.05.46): YouTube sends it to its servers as
           # clientVersion, and any other value (e.g. "10.22") makes every page fail with "There was a problem with the server [404]".
           sed -i -E "s/(versionCode: )'?[0-9]+'?/\1$NEW_CODE/" "$W/app/apktool.yml"
@@ -114,3 +120,38 @@ jobs:
             "$NEW_VERSION" "${GITHUB_SHA::7}" "$GITHUB_REF_NAME" "$KEY_KIND" "$CERT_SHA" "$NEW_CODE" > notes.txt
           gh release create "$DRAFT_TAG" --draft --title "v$NEW_VERSION (test build)" --notes-file notes.txt \
             --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" "YouTube_Ultra_v$NEW_VERSION.apk" SHA256SUMS.txt
+
+  fast-anything:
+    # fast-anything (github.com/EL4CTEO/fast-anything) profiles the app's two conversion engines on the JVM with real fixtures and ranks
+    # what is worth porting. Android itself can only be ranked on a phone (scan --android needs adb), so this is the host-side scan.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Tools and fixtures
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" > /dev/null
+          scripts/fetch-deps.sh
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          scripts/build-native.sh host
+          AJ="$ANDROID_HOME/platforms/android-35/android.jar"; L=.deps/libs; mkdir -p fa/classes
+          javac -nowarn --release 8 -encoding UTF-8 -cp "$AJ:$L/extractor.jar:$L/nanojson.jar" -d fa/classes $(find module/src module/test/stubs module/test/src -name '*.java')
+          ffmpeg -nostdin -v error -y -f lavfi -i "testsrc2=s=3840x2160:r=30:d=20" -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -b:v 8M -an -f webm fa/v.webm
+          ffmpeg -nostdin -v error -y -f lavfi -i "sine=f=440:d=20" -c:a aac -b:a 128k -f mp4 fa/a.m4a
+          ffmpeg -nostdin -v error -y -f lavfi -i "sine=f=440:d=240" -f lavfi -i "anoisesrc=d=240:a=0.05" -filter_complex "[0][1]amix=inputs=2,aformat=channel_layouts=stereo" -ar 48000 -ac 2 -f s16le fa/song.pcm
+          echo "FA_CP=$PWD/fa/classes:$L/extractor.jar:$L/nanojson.jar:$AJ" >> "$GITHUB_ENV"
+      - name: fast-anything doctor
+        run: npx -y @el4cteo/fast-anything doctor || true
+      - name: fast-anything scan, MP4 saving (Mp4Mux, 4K VP9 + AAC)
+        run: npx -y @el4cteo/fast-anything scan -- java -cp "$FA_CP" paradox.dl.MuxCli fa/v.webm fa/a.m4a fa/out.mp4 || true
+      - name: fast-anything scan, MP3 conversion (Mp3Par + LAME)
+        run: npx -y @el4cteo/fast-anything scan -- java -Djava.library.path=$PWD/build/native/host -Dworkers=4 -cp "$FA_CP" paradox.dl.Mp3RoundTrip fa/song.pcm 48000 2 0 fa/out.mp3 320 t a || true
+      - name: Timings (one encoder vs all cores)
+        run: |
+          for w in 0 1 4; do java -Djava.library.path=$PWD/build/native/host -Dworkers=$w -cp "$FA_CP" paradox.dl.Mp3RoundTrip fa/song.pcm 48000 2 0 fa/o$w.mp3 320 t a; done
+          for i in 1 2 3; do /usr/bin/time -f "Mp4Mux 4K 20 s: %e s" java -cp "$FA_CP" paradox.dl.MuxCli fa/v.webm fa/a.m4a fa/out.mp4; done

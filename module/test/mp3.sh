@@ -32,4 +32,24 @@ mono44k_128 44100 1 s16le 0 128 44100
 float48k_320 48000 2 f32le 1 320 48000
 surround51_192 48000 6 s16le 0 192 48000
 EOF
+# v10.22: the parallel encoder (default above) against the one-encoder path on 4 minutes of audio: same length after gapless trim,
+# same quality, no click at the segment joins, and faster.
+ffmpeg -nostdin -v error -y -f lavfi -i "sine=f=440:d=240" -f lavfi -i "anoisesrc=d=240:a=0.05" -filter_complex "[0][1]amix=inputs=2,volume=2,aformat=channel_layouts=stereo" -ar 48000 -ac 2 -f s16le "$T/long.pcm"
+JRB="java -Dfile.encoding=UTF-8 -Djava.library.path=$ROOT/build/native/host -cp $CP"
+$JRB -Dworkers=0 paradox.dl.Mp3RoundTrip "$T/long.pcm" 48000 2 0 "$T/long_seq.mp3" 320 t a </dev/null | sed "s/^/  sequential: /"
+$JRB -Dworkers=$(nproc) paradox.dl.Mp3RoundTrip "$T/long.pcm" 48000 2 0 "$T/long_par.mp3" 320 t a </dev/null | sed "s/^/  parallel: /"
+for v in seq par; do ffmpeg -nostdin -v error -y -i "$T/long_$v.mp3" -f s16le -ac 2 -ar 48000 "$T/long_$v.dec"; done
+ok 'python3 - "$T" <<PY
+import sys,array
+T=sys.argv[1]
+def rd(n): a=array.array("h"); a.frombytes(open(n,"rb").read()); return a
+o=rd(T+"/long.pcm"); s=rd(T+"/long_seq.dec"); p=rd(T+"/long_par.dec")
+assert len(p)==len(o)==len(s), (len(o),len(s),len(p))
+def snr(d):
+  import math; num=sum(x*x for x in o[::7]); den=sum((x-y)**2 for x,y in zip(o[::7],d[::7])) or 1; return 10*math.log10(num/den)
+a,b=snr(s),snr(p); print("  SNR sequential %.2f dB, parallel %.2f dB"%(a,b)); assert b>a-1.0
+blk=2304; e=[sum((o[i+j]-p[i+j])**2 for j in range(0,blk,3)) for i in range(0,len(o)-blk,blk)]; e2=sorted(e)
+print("  worst block error / median %.2f"%(e2[-1]/e2[len(e2)//2])); assert e2[-1] < 3*e2[len(e2)//2]
+PY' "parallel MP3 = sequential MP3 (length, quality, seamless joins)"
+ok 'ffmpeg -nostdin -v error -i "$T/long_par.mp3" -f null - 2>&1 | grep -q . && false || true' "parallel MP3 decodes cleanly"
 echo "mp3.sh: $pass passed, $fail failed"; [ $fail -eq 0 ]

@@ -116,9 +116,9 @@ public class DownloadService extends Service {
     File mp3=null;
     if (audio) {
       it.status="converting"; it.progress=0; Store.notifyChanged();
-      try { thumbs.join(8000); } catch (InterruptedException e){}
-      byte[] id3=Id3.tag(it.title, it.channel, null, cover(it.thumb));
       mp3=new File(tmp, "out.mp3");
+      // v10.22: the cover is only needed when the MP3 is assembled, so conversion starts at once (it used to wait up to 8 s for the thumbnail)
+      java.util.concurrent.Callable<byte[]> id3=() -> { try { thumbs.join(8000); } catch (InterruptedException e){} return Id3.tag(it.title, it.channel, null, cover(it.thumb)); };
       ToMp3.convert(aPath, mp3, pk[0].kbps, id3, pk[0].durationUs, new ToMp3.Progress(){
         public void at(int pc){ it.progress=pc; Store.notifyChanged();
           try { ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(NID, note(it.title+" · converting to MP3 · "+pc+"%", pc)); } catch(Exception e){} }
@@ -136,6 +136,7 @@ public class DownloadService extends Service {
         if (pfd==null) throw new IOException("MediaStore open failed");
         if (audio || pk[0].progressive) copy(audio? mp3: files[0], new ParcelFileDescriptor.AutoCloseOutputStream(pfd));   // closes pfd
         else if (pk[0].ownMux()) { try { OutputStream o=new BufferedOutputStream(new FileOutputStream(pfd.getFileDescriptor()), 1<<20); ownMux(it, eng, vPath, aPath, o); o.close(); } finally { pfd.close(); } }
+        else if (fastH264(it, eng, vPath, aPath, pfd)) { }   // v10.22: H.264 through our own writer (MediaMuxer below only if it fails)
         else { boolean okMux=false; Exception first=null; try { Mux.mp4(vPath, aPath, pfd.getFileDescriptor(), null); okMux=true; } catch (Exception e){ first=e; } finally { pfd.close(); }
           if (!okMux) { Log.w(TAG, "MediaMuxer failed, using our own MP4 writer", first);   // v10.11: same H.264 + AAC through Mp4Mux
             ParcelFileDescriptor p2=getContentResolver().openFileDescriptor(u,"rwt"); if (p2==null) throw first;
@@ -149,6 +150,7 @@ public class DownloadService extends Service {
       try {
         if (audio) copy(mp3, new FileOutputStream(out)); else if (pk[0].progressive) copy(files[0], new FileOutputStream(out));
         else if (pk[0].ownMux()) { OutputStream o=new BufferedOutputStream(new FileOutputStream(out), 1<<20); try { ownMux(it, eng, vPath, aPath, o); } finally { o.close(); } }
+        else if (fastH264File(it, eng, vPath, aPath, out)) { }
         else { try { Mux.mp4(vPath, aPath, null, out.getAbsolutePath()); }
           catch (Exception e){ Log.w(TAG, "MediaMuxer failed, using our own MP4 writer", e); OutputStream o=new BufferedOutputStream(new FileOutputStream(out), 1<<20); try { ownMux(it, eng, vPath, aPath, o); } catch (Exception e2){ throw e; } finally { o.close(); } } }
       } catch (Exception e){ out.delete(); throw e; }
@@ -164,6 +166,20 @@ public class DownloadService extends Service {
        .setContentIntent(PendingIntent.getActivity(this, it.id.hashCode(), play, PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
       nm.notify(it.id.hashCode(), b.build()); } catch(Exception e){}
   }
+  /** v10.22 speed: H.264 + AAC through Mp4Mux (1 MB sequential writes, 256 KB read-ahead) instead of MediaMuxer, whose many small writes are slow on
+   *  shared storage. Same samples, no re-encode (muxer.sh checks H.264 with B-frames byte for byte). false = it failed, the caller uses MediaMuxer.
+   *  On success it has closed pfd. */
+  boolean fastH264(Store.Item it, Engine eng, String vPath, String aPath, ParcelFileDescriptor pfd) throws IOException {
+    try { OutputStream o=new BufferedOutputStream(new FileOutputStream(pfd.getFileDescriptor()), 1<<20); ownMux(it, eng, vPath, aPath, o); o.close(); pfd.close(); return true; }
+    catch (InterruptedIOException e){ pfd.close(); throw e; }
+    catch (Exception e){ if (eng.cancelled) { pfd.close(); throw new InterruptedIOException("cancelled"); } Log.w(TAG,"own H.264 mux failed, using MediaMuxer",e);
+      try { pfd.getFileDescriptor(); android.system.Os.ftruncate(pfd.getFileDescriptor(), 0); android.system.Os.lseek(pfd.getFileDescriptor(), 0, android.system.OsConstants.SEEK_SET); } catch (Throwable t){ Log.w(TAG,"truncate",t); }
+      return false; } }
+  boolean fastH264File(Store.Item it, Engine eng, String vPath, String aPath, File out) throws IOException {
+    OutputStream o=new BufferedOutputStream(new FileOutputStream(out), 1<<20);
+    try { ownMux(it, eng, vPath, aPath, o); o.close(); return true; }
+    catch (InterruptedIOException e){ try { o.close(); } catch (Exception x){} throw e; }
+    catch (Exception e){ try { o.close(); } catch (Exception x){} if (eng.cancelled) throw new InterruptedIOException("cancelled"); Log.w(TAG,"own H.264 mux failed, using MediaMuxer",e); out.delete(); return false; } }
   /** v10.11: VP9 / AV1 (+ AAC) into <title>.mp4 with our own muxer, with a percentage while it copies. */
   void ownMux(final Store.Item it, final Engine eng, String vPath, String aPath, OutputStream o) throws IOException {
     it.status="merging"; it.progress=0; Store.notifyChanged(); final long[] lastPc={-1};
