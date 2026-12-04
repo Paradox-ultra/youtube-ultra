@@ -1,0 +1,43 @@
+name: Publish release
+# Pushing a tag vX.Y publishes the tested draft build (v<X.Y>-test) as that release: same APK file, byte for byte,
+# with the official MicroG RE APKs and SHA256SUMS. The draft is then removed.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the tested APK from the draft
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"; V="${TAG#v}"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" > rel.json
+          python3 - "$TAG" <<'PY'
+          import json,sys
+          tag=sys.argv[1]; rs=[r for r in json.load(open("rel.json")) if r["draft"] and r["tag_name"]==tag+"-test"]
+          if not rs: sys.exit("no draft "+tag+"-test")
+          r=rs[0]; open("draft_id","w").write(str(r["id"])); open("draft_body","w").write(r["body"] or "")
+          a=[x for x in r["assets"] if x["name"].endswith(".apk")][0]; open("asset","w").write(str(a["id"])+" "+a["name"])
+          PY
+          read AID ANAME < asset
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$AID" > "$ANAME"
+          ls -la "$ANAME"; echo "APK=$ANAME" >> "$GITHUB_ENV"; echo "DRAFT_ID=$(cat draft_id)" >> "$GITHUB_ENV"
+          grep -o -E "[0-9a-f]{64}" draft_body | head -1 > cert || true; echo "CERT=$(cat cert)" >> "$GITHUB_ENV"
+      - name: Official MicroG RE
+        run: |
+          V=7.2.2
+          curl -fL --retry 5 -o "MicroG-RE_${V}.apk" "https://github.com/MorpheApp/MicroG-RE/releases/download/${V}/microg-${V}.apk"
+          curl -fL --retry 5 -o "MicroG-RE_${V}_arm64-v8a.apk" "https://github.com/MorpheApp/MicroG-RE/releases/download/${V}/microg-${V}-icon-arm64-v8a.apk"
+          sha256sum *.apk | tee SHA256SUMS.txt
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -euo pipefail
+          sed "s/@CERT@/$CERT/" .github/release-notes/${GITHUB_REF_NAME}.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --latest --repo "$GITHUB_REPOSITORY" *.apk SHA256SUMS.txt
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" || true
