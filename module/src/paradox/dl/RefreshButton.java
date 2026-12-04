@@ -18,9 +18,18 @@ public final class RefreshButton {
         public void onActivitySaveInstanceState(Activity a, Bundle b){} public void onActivityDestroyed(Activity a){} });
     } catch (Throwable t){ Log.w(TAG,"refresh button",t); } }
 
-  static void show(final Activity a){ try {
+  /** Never touches the window during onCreate: calling findViewById there creates the window's views early, and YouTube's own
+   *  requestWindowFeature() afterwards then crashes the app ("requestFeature() must be called before adding content"). So wait until
+   *  the activity is resumed and its views exist (peekDecorView, which never creates them). */
+  static void show(final Activity a){ later(a, 0); }
+  static void later(final Activity a, final int tries){ h.postDelayed(() -> { try {
+      if (a.isFinishing() || (Build.VERSION.SDK_INT>=17 && a.isDestroyed())) return;
+      View decor=a.getWindow()==null? null: a.getWindow().peekDecorView();
+      if (decor==null || !decor.isAttachedToWindow()) { if (tries<10) later(a, tries+1); return; }
+      showNow(a); } catch (Throwable t){ Log.w(TAG,"refresh button",t); } }, tries==0? 1200: 500); }
+  static void showNow(final Activity a){ try {
       if (!Ultra.flag(a, KEY, true) || a.isFinishing()) return;
-      final ViewGroup root=a.findViewById(android.R.id.content); if (root==null) return;
+      final ViewGroup root=a.getWindow().peekDecorView().findViewById(android.R.id.content); if (root==null) return;
       View old=root.findViewWithTag(KEY); if (old!=null) root.removeView(old);
       final Context c=a; Ui.Pal P=Ui.pal(c); int size=Ui.dp(c,48);
       FrameLayout b=new FrameLayout(c); b.setTag(KEY); b.setContentDescription("Refresh"); b.setClickable(true); b.setElevation(Ui.dp(c,6));
@@ -38,7 +47,8 @@ public final class RefreshButton {
   /** Material-style circular "refresh" arrow, 24-unit grid, drawn in the theme's text colour. */
   static final class Arrow extends Drawable { final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); final Path path=new Path();
     Arrow(int color){ p.setColor(color); }
-    @Override public void draw(Canvas c){ Rect b=getBounds(); float s=Math.min(b.width(),b.height())/24f; c.save(); c.translate(b.left, b.top); c.scale(s,s);
+    @Override public void draw(Canvas c){ try { draw0(c); } catch (Throwable t){} }
+    void draw0(Canvas c){ Rect b=getBounds(); float s=Math.min(b.width(),b.height())/24f; c.save(); c.translate(b.left, b.top); c.scale(s,s);
       // Material "refresh" glyph (Apache-2.0), as absolute path commands
       p.setStyle(Paint.Style.FILL); path.reset(); path.moveTo(17.65f,6.35f); path.cubicTo(16.2f,4.9f,14.21f,4f,12f,4f); path.cubicTo(7.58f,4f,4.01f,7.58f,4.01f,12f);
       path.cubicTo(4.01f,16.42f,7.58f,20f,12f,20f); path.cubicTo(15.73f,20f,18.84f,17.45f,19.73f,14f); path.lineTo(17.65f,14f); path.cubicTo(16.83f,16.33f,14.61f,18f,12f,18f);
