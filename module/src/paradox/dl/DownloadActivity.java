@@ -36,7 +36,7 @@ public class DownloadActivity extends Activity {
     r.addView(Ui.icon(this,Ui.I_CHEVRON,P.sub,20)); Ui.enter(r,idx); return r; }
   void typeSheet(){ subtitle=sheet.header("Download", what()==null? " ": what());
     View v=iconRow(Ui.I_VIDEO,"Video","MP4 with sound, saved to Gallery",0); v.setOnClickListener(x -> chooseType("video"));
-    View a=iconRow(Ui.I_AUDIO,"Audio","MP3, saved to Music",1); a.setOnClickListener(x -> chooseType("audio"));
+    View a=iconRow(Ui.I_AUDIO,"Audio","M4A, original quality, saved to Music",1); a.setOnClickListener(x -> chooseType("audio"));
     sheet.body.addView(v); sheet.body.addView(a);
     if (!playlist) { View q=iconRow(Ui.I_VIDEO,"Add to queue","Play it later in the YouTube Ultra queue",2); q.setOnClickListener(x -> saveTo(QueueStore.QUEUE));
       View w=iconRow(Ui.I_TIMER,"Watch later","Save it here; download it to watch offline",3); w.setOnClickListener(x -> saveTo(QueueStore.LATER)); sheet.body.addView(q); sheet.body.addView(w); } }
@@ -63,7 +63,7 @@ public class DownloadActivity extends Activity {
   /** Resolve again (every route) and continue where the person was. */
   void retry(){ err=null; plainErr=false; info=null; vids=null; resolve(); if (type!=null) chooseType(type); }
   List<String[]> rows(){ boolean au=type.equals("audio");
-    if (playlist){ if (au) return Arrays.asList(new String[]{"a:rank:0","MP3 320 kbps (Best)","0"},new String[]{"a:rank:1","MP3 192 kbps (Standard)","0"},new String[]{"a:rank:2","MP3 128 kbps (Smaller)","0"});
+    if (playlist){ if (au) return Arrays.asList(new String[]{"a:rank:0","M4A (Best)","0"},new String[]{"a:rank:1","M4A (Smaller)","0"});
       return Arrays.asList(new String[]{"v:2160:any","2160p (4K)","0"},new String[]{"v:1440:any","1440p (QHD)","0"},new String[]{"v:1080:mp4","1080p (Full HD)","0"},new String[]{"v:720:mp4","720p (HD)","0"},new String[]{"v:480:mp4","480p","0"},new String[]{"v:360:mp4","360p","0"},new String[]{"v:144:mp4","144p","0"}); }
     return au? Formats.audioChoices(info): Formats.videoChoices(info); }
   /** "1080p (Full HD) 60fps" -> main "1080p", rest "Full HD · 60fps". */

@@ -1,7 +1,7 @@
 package paradox.dl;
 import org.schabi.newpipe.extractor.*; import org.schabi.newpipe.extractor.stream.*; import org.schabi.newpipe.extractor.MediaFormat;
 import java.util.*;
-/** Picks the streams for a download. Every video is saved as MP4 and every audio download as MP3:
+/** Picks the streams for a download. Every video is saved as MP4 and every audio download as M4A (v10.22; MP3 only when a video has no AAC):
  *  - video: every resolution the video has, up to its highest (1440p, 4K, 8K, 60fps, HDR), saved as <title>.mp4:
  *    heights YouTube serves as H.264 (avc1, up to 1080p) use H.264 + AAC through Android's MediaMuxer (plays everywhere);
  *    taller ones (and HDR) use AV1 when the phone has a hardware AV1 decoder for that size, else VP9, else AV1, + AAC,
@@ -111,15 +111,32 @@ public final class Formats {
     for (Row r: rows(i)) out.add(r.arr());
     if (out.isEmpty()) for (VideoStream v: i.getVideoStreams()) if (ok(v) && v.getFormat()==MediaFormat.MPEG_4) out.add(new String[]{"p:"+height(v), vlabel(height(v),"h264",false), String.valueOf(len(v))});
     return out; }
-  /** Audio rows (always MP3): {spec, label, estimated size}. Row index = the remembered "rank". */
-  public static List<String[]> audioChoices(StreamInfo i){ List<String[]> out=new ArrayList<>(); if (bestAudio(i)==null) return out; long secs=Math.max(0,i.getDuration());
-    String[] names={"Best","Standard","Smaller"};
-    for (int k=0;k<Mp3.KBPS.length;k++){ int kb=Mp3.KBPS[k]; out.add(new String[]{"a:mp3:"+kb, "MP3 "+kb+" kbps ("+names[k]+")", String.valueOf(secs>0? secs*kb*1000/8+2048: 0)}); }
+  /** v10.22: audio is saved as M4A: YouTube's own AAC stream, copied as-is into an .m4a (no conversion, so it is instant and keeps the original
+   *  quality). One entry per AAC quality YouTube has (usually 128 kbps, sometimes 48 kbps or 256 kbps), best first, original language track.
+   *  MP3 is only used for the rare video that has no AAC audio at all. */
+  public static List<AudioStream> aacStreams(StreamInfo i){ Map<Integer,AudioStream> by=new LinkedHashMap<>();
+    for (AudioStream a: i.getAudioStreams()) { if (!ok(a) || a.getFormat()!=MediaFormat.M4A) continue; AudioStream cur=by.get(a.getItag()); if (betterAudio(a, cur)) by.put(a.getItag(), a); }
+    List<AudioStream> out=new ArrayList<>(by.values()); int best=Integer.MAX_VALUE; for (AudioStream a: out) best=Math.min(best, trackRank(a));
+    List<AudioStream> keep=new ArrayList<>(); for (AudioStream a: out) if (trackRank(a)==best) keep.add(a);
+    Collections.sort(keep, new Comparator<AudioStream>(){ public int compare(AudioStream x, AudioStream y){ return Integer.compare(y.getAverageBitrate(), x.getAverageBitrate()); } });
+    return keep; }
+  static int kbpsOf(AudioStream a){ int b=a.getAverageBitrate(); return b>1000? b/1000: b; }
+  /** Audio rows: {spec, label, size}. Row index = the remembered "rank". */
+  public static List<String[]> audioChoices(StreamInfo i){ List<String[]> out=new ArrayList<>(); long secs=Math.max(0,i.getDuration());
+    List<AudioStream> aac=aacStreams(i);
+    for (int k=0;k<aac.size();k++){ AudioStream a=aac.get(k); int kb=kbpsOf(a); long size=len(a); if (size<=0 && secs>0 && kb>0) size=secs*kb*1000/8;
+      out.add(new String[]{"a:m4a:"+a.getItag(), "M4A "+(kb>0? kb+" kbps ": "")+(k==0? "(Best)": "(Smaller)"), String.valueOf(size)}); }
+    if (out.isEmpty() && bestAudio(i)!=null) out.add(new String[]{"a:mp3:320", "MP3 320 kbps (no M4A for this video)", String.valueOf(secs>0? secs*320*1000/8+2048: 0)});
     return out; }
   static int kbpsFor(int sourceKbps){ return sourceKbps>=140? 320: sourceKbps>=96? 192: 128; }
   public static Pick pick(StreamInfo i, String spec){
     Pick p=new Pick(); String[] s=spec.split(":"); p.durationUs=Math.max(0,i.getDuration())*1_000_000L;
-    if (s[0].equals("a")) { AudioStream a=bestAudio(i); if (a==null) return null; int kb=320;
+    if (s[0].equals("a")) { List<AudioStream> aac=aacStreams(i);
+      if (!aac.isEmpty()) { AudioStream a=aac.get(0);   // every audio spec (old MP3 ones too) saves M4A when YouTube has AAC
+        try { if (s.length>2 && s[1].equals("m4a")) { int it=Integer.parseInt(s[2]); for (AudioStream x: aac) if (x.getItag()==it) { a=x; break; } }
+          else if (s.length>2 && s[1].equals("rank")) a=aac.get(Math.max(0, Math.min(Integer.parseInt(s[2]), aac.size()-1))); } catch (Exception e){}
+        int kb=kbpsOf(a); p.audioOnly=true; p.audioUrl=a.getContent(); p.audioLen=len(a); p.ext=Names.M4A; p.kbps=kb; p.label="M4A"+(kb>0? " "+kb+"k": ""); p.codec="aac"; return p; }
+      AudioStream a=bestAudio(i); if (a==null) return null; int kb=320;
       try { if (s[1].equals("mp3")) kb=Integer.parseInt(s[2]);
         else if (s[1].equals("rank")) kb=Mp3.KBPS[Math.max(0,Math.min(Integer.parseInt(s[2]), Mp3.KBPS.length-1))];
         else if (s[1].equals("itag")) { int it=Integer.parseInt(s[2]); for (AudioStream x: i.getAudioStreams()) if (ok(x) && x.getItag()==it) { kb=kbpsFor(x.getAverageBitrate()); break; } } } catch (Exception e){ kb=320; }

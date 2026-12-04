@@ -50,7 +50,7 @@ public final class Store {
           catch (Throwable t){ android.util.Log.w("ParadoxDL","adopt query",t); } finally { if (cu!=null) cu.close(); } }
       } else {
         for (int k=0;k<2;k++) { boolean audio=k==1; File dir=new File(android.os.Environment.getExternalStoragePublicDirectory(audio? android.os.Environment.DIRECTORY_MUSIC: android.os.Environment.DIRECTORY_MOVIES), DownloadService.DIR); File[] fs=dir.listFiles(); if (fs==null) continue;
-          for (File f: fs) { String n=f.getName().toLowerCase(Locale.ROOT); if (!f.isFile() || !(n.endsWith(".mp4") || n.endsWith(".mp3")) || f.length()<=0) continue; String path=f.getAbsolutePath(); if (known.contains(path) || skip.contains(path)) continue; add.add(savedItem(path, f.getName(), f.length(), f.lastModified()/1000, n.endsWith(".mp3"))); known.add(path); } } }
+          for (File f: fs) { String n=f.getName().toLowerCase(Locale.ROOT); if (!f.isFile() || !(n.endsWith(".mp4") || n.endsWith(".mp3") || n.endsWith(".m4a")) || f.length()<=0) continue; String path=f.getAbsolutePath(); if (known.contains(path) || skip.contains(path)) continue; add.add(savedItem(path, f.getName(), f.length(), f.lastModified()/1000, n.endsWith(".mp3") || n.endsWith(".m4a"))); known.add(path); } } }
       if (!add.isEmpty()) { synchronized(Store.class){ load(c); for (Item i: add) { boolean dup=false; for (Item x: items) if (x.id.equals(i.id) || i.path.equals(x.path)) { dup=true; break; } if (!dup) { items.add(i); changed=true; } } if (changed) { Collections.sort(items, new Comparator<Item>(){ public int compare(Item a, Item b){ return Long.compare(b.created, a.created); } }); save(c); } } }
     } catch (Throwable t){ android.util.Log.w("ParadoxDL","adoptSaved",t); }
     return changed; }

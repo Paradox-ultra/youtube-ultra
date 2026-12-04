@@ -92,7 +92,7 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
   static String statusText(Store.Item it){ switch (it.status){ case "downloading": return "Downloading · "+it.progress+"%\n"+Ui.size(it.done)+" / "+Ui.size(it.total)+" · "+String.format(Locale.US,"%.1f MB/s", it.speed/1048576);
       case "done": return (it.channel==null||it.channel.isEmpty()? "": it.channel+" · ")+Ui.size(it.total);
       case "failed": return reason(it)+" · tap to retry";
-      case "converting": return "Converting to MP3 · "+it.progress+"%"; case "merging": return it.audio? "Saving MP3…": (it.progress>0 && it.progress<100? "Saving MP4 · "+it.progress+"%": "Saving MP4…"); case "resolving": return "Preparing…";
+      case "converting": return "Converting to MP3 · "+it.progress+"%"; case "merging": return it.audio? (it.progress>0 && it.progress<100? "Saving audio · "+it.progress+"%": "Saving audio…"): (it.progress>0 && it.progress<100? "Saving MP4 · "+it.progress+"%": "Saving MP4…"); case "resolving": return "Preparing…";
       case "paused": case "cancelled": return "Paused · "+it.progress+"% · tap to resume"; default: return "Waiting…"; } }
   static boolean stopped(Store.Item it){ return it.status.equals("paused")||it.status.equals("cancelled")||it.status.equals("failed"); }
   /** First line of the saved error (was a bare "Download failed" for everything except MP3/MP4 errors). */

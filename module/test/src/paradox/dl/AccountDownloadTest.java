@@ -78,9 +78,9 @@ public class AccountDownloadTest {
     Formats.Pick p720=Formats.pick(si, "v:720:mp4");
     check(p720!=null && p720.videoUrl.contains("itag=136"), "pick 720 -> 136");
     List<String[]> ac=Formats.audioChoices(si);
-    check(ac.size()==3 && ac.get(0)[0].equals("a:mp3:320") && ac.get(1)[0].equals("a:mp3:192") && ac.get(2)[0].equals("a:mp3:128"), "audio rows are MP3 320/192/128: "+rows(ac));
+    check(ac.size()>=1 && ac.get(0)[0].startsWith("a:m4a:"), "audio rows are M4A: "+rows(ac));
     Formats.Pick pa=Formats.pick(si, "a:itag:140");
-    check(pa!=null && pa.audioOnly && pa.ext.equals("mp3") && (pa.kbps==192 || pa.kbps==320), "old v10.8 'a:itag:140' spec now saves MP3 (kbps "+(pa==null?0:pa.kbps)+")");
+    check(pa!=null && pa.audioOnly && pa.ext.equals("m4a") && pa.audioUrl.contains("itag=140"), "old v10.8 'a:itag:140' spec now saves M4A");
     check(DownloadService.sameStream(si, fakeUrl(137, 1).replace("FAKEVIDEO","OLD"))!=null && DownloadService.sameStream(si, fakeUrl(137,1)).contains("itag=137"), "URL refresh finds same itag");
     check(si.getName().startsWith("Members stream") && si.getUploaderName().equals("Fake Channel") && si.getThumbnails().size()==2, "title/channel/thumbs carried");
 

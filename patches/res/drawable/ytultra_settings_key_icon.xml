@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector android:name="vector" android:height="48.0dp" android:width="48.0dp" android:viewportWidth="960.0" android:viewportHeight="960.0"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <group android:pivotX="480.0" android:pivotY="480.0" android:scaleX="0.62" android:scaleY="0.62">
-        <path android:name="path" android:fillColor="?ytTextPrimary" android:pathData="M 480 100 L 575 385 L 860 480 L 575 575 L 480 860 L 385 575 L 100 480 L 385 385 Z M 480 290 L 450 450 L 290 480 L 450 510 L 480 670 L 510 510 L 670 480 L 510 450 Z" />
-    </group>
+<!-- v10.22: 24 dp outline glyph in the same style as YouTube's own settings icons (1 dp line, colorControlNormal tint):
+     a screen with a play button. Replaces the 48 dp star, which was bigger than the other icons and pushed the title to the right. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24" android:tint="?attr/colorControlNormal">
+    <path android:fillColor="@android:color/white" android:fillType="evenOdd"
+        android:pathData="M5,4H19A3,3 0 0 1 22,7V17A3,3 0 0 1 19,20H5A3,3 0 0 1 2,17V7A3,3 0 0 1 5,4Z M5,5A2,2 0 0 0 3,7V17A2,2 0 0 0 5,19H19A2,2 0 0 0 21,17V7A2,2 0 0 0 19,5Z M10,8.5V15.5L15.5,12Z M11,10.3V13.7L13.6,12Z" />
 </vector>

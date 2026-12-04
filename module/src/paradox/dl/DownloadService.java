@@ -110,11 +110,12 @@ public class DownloadService extends Service {
     Log.i(TAG, "downloaded "+got+" bytes (resumed from "+eng.resumed+") in "+secs+" ms = "+String.format(Locale.US,"%.2f MB/s", got*1000.0/secs/1048576)+" connections="+Engine.CONNECTIONS);
     final boolean audio=pk[0].audioOnly;
     // Video: H.264 (or AV1) + AAC remuxed into a real .mp4.  Audio: decoded and re-encoded to a real .mp3.
-    String ext= audio? Names.MP3: Names.MP4; String mime=Names.mime(ext);
+    final boolean m4a= audio && Names.M4A.equals(pk[0].ext);   // v10.22: YouTube's AAC saved as-is into .m4a, no conversion
+    String ext= m4a? Names.M4A: audio? Names.MP3: Names.MP4; String mime=Names.mime(ext);
     String name=Names.file(it.title, ext);
     String vPath= pk[0].videoUrl!=null? files[0].getAbsolutePath(): null; String aPath= pk[0].audioUrl!=null? files[files.length-1].getAbsolutePath(): null;
     File mp3=null;
-    if (audio) {
+    if (audio && !m4a) {
       it.status="converting"; it.progress=0; Store.notifyChanged();
       mp3=new File(tmp, "out.mp3");
       // v10.22: the cover is only needed when the MP3 is assembled, so conversion starts at once (it used to wait up to 8 s for the thumbnail)
@@ -134,7 +135,8 @@ public class DownloadService extends Service {
       Uri u=getContentResolver().insert(coll, cv); if (u==null) throw new IOException("MediaStore insert failed");
       try { ParcelFileDescriptor pfd=getContentResolver().openFileDescriptor(u,"rw");
         if (pfd==null) throw new IOException("MediaStore open failed");
-        if (audio || pk[0].progressive) copy(audio? mp3: files[0], new ParcelFileDescriptor.AutoCloseOutputStream(pfd));   // closes pfd
+        if (m4a) { try { OutputStream o=new BufferedOutputStream(new FileOutputStream(pfd.getFileDescriptor()), 1<<20); saveM4a(it, eng, aPath, thumbs, o); o.close(); } finally { pfd.close(); } }
+        else if (audio || pk[0].progressive) copy(audio? mp3: files[0], new ParcelFileDescriptor.AutoCloseOutputStream(pfd));   // closes pfd
         else if (pk[0].ownMux()) { try { OutputStream o=new BufferedOutputStream(new FileOutputStream(pfd.getFileDescriptor()), 1<<20); ownMux(it, eng, vPath, aPath, o); o.close(); } finally { pfd.close(); } }
         else if (fastH264(it, eng, vPath, aPath, pfd)) { }   // v10.22: H.264 through our own writer (MediaMuxer below only if it fails)
         else { boolean okMux=false; Exception first=null; try { Mux.mp4(vPath, aPath, pfd.getFileDescriptor(), null); okMux=true; } catch (Exception e){ first=e; } finally { pfd.close(); }
@@ -148,7 +150,8 @@ public class DownloadService extends Service {
       File dir=new File(Environment.getExternalStoragePublicDirectory(audio? Environment.DIRECTORY_MUSIC: Environment.DIRECTORY_MOVIES), DIR); dir.mkdirs();
       File out=new File(dir, name); int n=1; while (out.exists()) out=new File(dir, Names.numbered(name, n++));
       try {
-        if (audio) copy(mp3, new FileOutputStream(out)); else if (pk[0].progressive) copy(files[0], new FileOutputStream(out));
+        if (m4a) { OutputStream o=new BufferedOutputStream(new FileOutputStream(out), 1<<20); try { saveM4a(it, eng, aPath, thumbs, o); } finally { o.close(); } }
+        else if (audio) copy(mp3, new FileOutputStream(out)); else if (pk[0].progressive) copy(files[0], new FileOutputStream(out));
         else if (pk[0].ownMux()) { OutputStream o=new BufferedOutputStream(new FileOutputStream(out), 1<<20); try { ownMux(it, eng, vPath, aPath, o); } finally { o.close(); } }
         else if (fastH264File(it, eng, vPath, aPath, out)) { }
         else { try { Mux.mp4(vPath, aPath, null, out.getAbsolutePath()); }
@@ -180,6 +183,14 @@ public class DownloadService extends Service {
     try { ownMux(it, eng, vPath, aPath, o); o.close(); return true; }
     catch (InterruptedIOException e){ try { o.close(); } catch (Exception x){} throw e; }
     catch (Exception e){ try { o.close(); } catch (Exception x){} if (eng.cancelled) throw new InterruptedIOException("cancelled"); Log.w(TAG,"own H.264 mux failed, using MediaMuxer",e); out.delete(); return false; } }
+  /** v10.22: audio download = YouTube's AAC copied into a normal (non-fragmented) .m4a with title, channel and cover tags. No re-encoding. */
+  void saveM4a(final Store.Item it, final Engine eng, String aPath, Thread thumbs, OutputStream o) throws IOException {
+    it.status="merging"; it.progress=0; Store.notifyChanged();
+    try { thumbs.join(5000); } catch (InterruptedException e){}
+    Mp4Mux.Meta m=new Mp4Mux.Meta(); m.title=it.title; m.artist=it.channel; m.cover=cover(it.thumb);
+    try { Mp4Mux.mux(null, aPath, o, new Mp4Mux.Progress(){ public void at(long d, long t){ int pc= t>0? (int)(d*100/t): 0; if (pc!=it.progress){ it.progress=pc; Store.notifyChanged(); } } public boolean cancelled(){ return eng.cancelled; } }, m); }
+    catch (Mp4Mux.Failed f){ throw new ToMp3.Failed("M4A save failed: "+f.getMessage(), f); }
+    it.progress=100; Store.notifyChanged(); }
   /** v10.11: VP9 / AV1 (+ AAC) into <title>.mp4 with our own muxer, with a percentage while it copies. */
   void ownMux(final Store.Item it, final Engine eng, String vPath, String aPath, OutputStream o) throws IOException {
     it.status="merging"; it.progress=0; Store.notifyChanged(); final long[] lastPc={-1};
@@ -195,7 +206,7 @@ public class DownloadService extends Service {
   static void checkSpace(File tmp, File[] files, long[] L, Formats.Pick pk) throws IOException {
     long total=0; for (long x: L){ if (x<=0) return; total+=x; }        // size unknown: the engine finds out, skip the check
     boolean resuming=false; for (File f: files) if (Engine.mapFile(f).exists()) resuming=true;
-    long out= pk.audioOnly? Math.max(4L<<20, total/2): total;           // MP3 is smaller than its source; MP4 is about the size of both parts
+    long out= pk.audioOnly && !Names.M4A.equals(pk.ext)? Math.max(4L<<20, total/2): total;           // MP3 is smaller than its source; MP4 is about the size of both parts
     long need= (resuming? 0: total) + out + (64L<<20);
     long free=tmp.getUsableSpace(); if (free<=0) return;
     if (free<need) throw new Plain("Not enough free space: this "+(pk.audioOnly? "audio": pk.label)+" download needs about "+Ui.size(need)+" free, and the phone has "+Ui.size(free)+". Free some space or pick a lower quality.");

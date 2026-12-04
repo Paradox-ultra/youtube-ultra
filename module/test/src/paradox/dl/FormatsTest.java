@@ -71,15 +71,18 @@ public class FormatsTest {
     p=Formats.pick(noAac,"v:1080:mp4"); check(p!=null && p.progressive && has(p.videoUrl,18) && p.ext.equals("mp4"), "no AAC -> itag 18 single-file MP4");
     check(Formats.pick(info(new ArrayList<VideoStream>(), vo, Arrays.asList(a(251,160,1,null))),"v:1080:mp4")==null, "no AAC and no single-file MP4 -> no pick (clear error, no .webm)");
 
-    // 5. Audio -> MP3.
+    // 5. Audio -> M4A (v10.22): YouTube's AAC as-is, no conversion. MP3 only when a video has no AAC.
     List<String[]> ac=Formats.audioChoices(si);
-    check(rows(ac).equals("a:mp3:320=MP3 320 kbps (Best) a:mp3:192=MP3 192 kbps (Standard) a:mp3:128=MP3 128 kbps (Smaller)"), "audio rows: "+rows(ac));
-    check(ac.get(0)[2].equals(String.valueOf(200L*320*1000/8+2048)) && ac.get(2)[2].equals(String.valueOf(200L*128*1000/8+2048)), "MP3 size estimate from duration");
-    p=Formats.pick(si,"a:mp3:192"); check(p!=null && p.audioOnly && p.ext.equals("mp3") && p.kbps==192 && has(p.audioUrl,251) && p.codec.equals("opus") && p.durationUs==200_000_000L, "MP3 192 from the best ORIGINAL track (251 Opus 160k, not the dubbed 200k)");
-    int[][] ranks={{0,320},{1,192},{2,128},{9,128}}; for (int[] r: ranks){ p=Formats.pick(si,"a:rank:"+r[0]); check(p!=null && p.kbps==r[1] && p.ext.equals("mp3"), "remembered rank "+r[0]+" -> "+r[1]+" kbps"); }
-    String[][] legacy={{"a:itag:251","320"},{"a:itag:140","192"},{"a:itag:250","128"},{"a:m4a","320"},{"a:opus","320"},{"a:mp3:999","320"}};
-    for (String[] l: legacy){ p=Formats.pick(si,l[0]); check(p!=null && p.ext.equals("mp3") && String.valueOf(p.kbps).equals(l[1]), "old spec "+l[0]+" -> MP3 "+l[1]+" (got "+(p==null?0:p.kbps)+")"); }
-    p=Formats.pick(info(mux, vo, Arrays.asList(a(140,128,3_000_000,null))),"a:mp3:320"); check(p!=null && has(p.audioUrl,140) && p.codec.equals("aac"), "AAC-only video -> MP3 from AAC");
+    check(rows(ac).equals("a:m4a:140=M4A 128 kbps (Best)"), "audio rows: "+rows(ac));
+    check(ac.get(0)[2].equals("3000000"), "M4A size = the AAC stream's size");
+    p=Formats.pick(si,"a:m4a:140"); check(p!=null && p.audioOnly && p.ext.equals("m4a") && has(p.audioUrl,140) && p.codec.equals("aac") && p.kbps==128, "M4A pick = itag 140 AAC");
+    for (String l: new String[]{"a:mp3:192","a:rank:0","a:rank:9","a:itag:251","a:m4a","a:opus","a:mp3:999"}) { p=Formats.pick(si,l); check(p!=null && p.ext.equals("m4a") && has(p.audioUrl,140), "old spec "+l+" -> M4A"); }
+    StreamInfo two=info(mux, vo, Arrays.asList(a(140,128,3_000_000,null), a(139,48,1_000_000,null), a(251,160,3_500_000,null)));
+    check(rows(Formats.audioChoices(two)).equals("a:m4a:140=M4A 128 kbps (Best) a:m4a:139=M4A 48 kbps (Smaller)"), "two AAC qualities: "+rows(Formats.audioChoices(two)));
+    p=Formats.pick(two,"a:rank:1"); check(p!=null && has(p.audioUrl,139), "remembered rank 1 -> smaller AAC");
+    StreamInfo opusOnly=info(mux, vo, Arrays.asList(a(251,160,3_500_000,null)));
+    check(rows(Formats.audioChoices(opusOnly)).startsWith("a:mp3:320=MP3 320 kbps"), "no AAC -> MP3 fallback row");
+    p=Formats.pick(opusOnly,"a:m4a:140"); check(p!=null && p.ext.equals("mp3") && has(p.audioUrl,251) && p.codec.equals("opus"), "no AAC -> MP3 from Opus");
 
     // 6. File names.
     check(Names.file("My Video","mp4").equals("My Video.mp4") && Names.file("My Song","mp3").equals("My Song.mp3"), "<title>.mp4 / <title>.mp3");
@@ -92,7 +95,7 @@ public class FormatsTest {
     StringBuilder longT=new StringBuilder(); for (int k=0;k<120;k++) longT.append("केस😀");
     String ln=Names.file(longT.toString(),"mp3"); byte[] lb=ln.getBytes(StandardCharsets.UTF_8);
     check(lb.length<=Names.MAX_BYTES && ln.endsWith(".mp3") && new String(lb,StandardCharsets.UTF_8).equals(ln) && !ln.contains("\uFFFD") && Character.isHighSurrogate(ln.charAt(ln.length()-5))==false, "long multi-byte title cut to <=200 UTF-8 bytes on a character boundary ("+lb.length+")");
-    check(Names.mime("mp4").equals("video/mp4") && Names.mime("mp3").equals("audio/mpeg"), "MIME types video/mp4, audio/mpeg");
+    check(Names.mime("mp4").equals("video/mp4") && Names.mime("mp3").equals("audio/mpeg") && Names.mime("m4a").equals("audio/mp4") && Names.file("","m4a").equals("audio.m4a"), "MIME types video/mp4, audio/mpeg, audio/mp4");
     check(Names.numbered("Song.mp3",2).equals("Song (2).mp3"), "legacy collision name");
 
     // 7. ID3 tag structure (full check with ffprobe in Mp3RoundTrip).

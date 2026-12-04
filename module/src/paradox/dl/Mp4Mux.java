@@ -367,6 +367,10 @@ public final class Mp4Mux {
   public static final class Result { public long bytes; public double videoSeconds, audioSeconds; public String videoCodec="", audioCodec=""; public int width, height, bitDepth; public boolean hdr; }
 
   /** Mux video (+ optional audio) into out. Closes nothing; the caller owns out. */
+  /** v10.22: iTunes-style tags for an audio-only .m4a (title, artist, cover JPEG) so music players show them. */
+  public static final class Meta { public String title, artist; public byte[] cover; }
+  static final ThreadLocal<Meta> META=new ThreadLocal<>();
+  public static Result mux(String videoPath, String audioPath, OutputStream out, Progress p, Meta meta) throws IOException { META.set(meta); try { return mux(videoPath, audioPath, out, p); } finally { META.remove(); } }
   public static Result mux(String videoPath, String audioPath, OutputStream out, Progress p) throws IOException {
     checkCancelled(p);
     Track v= videoPath==null? null: read(new File(videoPath), true);
@@ -410,7 +414,9 @@ public final class Mp4Mux {
     for (Track t: ts){ if (t.video){ res.videoSeconds=t.seconds(); res.videoCodec=t.codec; res.width=t.width; res.height=t.height; res.bitDepth=t.bitDepth; res.hdr=t.hdr; } else { res.audioSeconds=t.seconds(); res.audioCodec=t.codec; } }
     return res; }
 
-  static byte[] ftyp(Track[] ts){ B b=new B(); int at=b.open("ftyp"); b.four("isom"); b.u32(512); b.four("isom"); b.four("iso2");
+  static byte[] ftyp(Track[] ts){ boolean anyVideo=false; for (Track t: ts) if (t.video) anyVideo=true;
+    if (!anyVideo) { B b=new B(); int at=b.open("ftyp"); b.four("M4A "); b.u32(0); b.four("M4A "); b.four("mp42"); b.four("isom"); b.close(at); return b.toArray(); }   // v10.22: audio-only = .m4a
+    B b=new B(); int at=b.open("ftyp"); b.four("isom"); b.u32(512); b.four("isom"); b.four("iso2");
     for (Track t: ts) if (t.video){ if (t.codec.equals("avc1")) b.four("avc1"); else if (t.codec.equals("av01")) b.four("av01"); }
     b.four("mp41"); b.close(at); return b.toArray(); }
 
@@ -424,7 +430,13 @@ public final class Mp4Mux {
     boolean v1= mdur>0xFFFFFFFFL; int mvhd=b.full("mvhd", v1?1:0, 0); if (v1){ b.u64(0); b.u64(0); b.u32(1000); b.u64(mdur); } else { b.u32(0); b.u32(0); b.u32(1000); b.u32(mdur); }
     b.u32(0x00010000); b.u16(0x0100); b.zeros(10); matrix(b); b.zeros(24); b.u32(ts.length+1); b.close(mvhd);
     for (int k=0;k<ts.length;k++) trak(b, ts[k], k+1, per.get(k), co64);
+    Meta m=META.get(); if (m!=null) udta(b, m);
     b.close(moov); return b.toArray(); }
+  static void udta(B b, Meta m){ int u=b.open("udta"); int meta=b.full("meta",0,0); int h=b.full("hdlr",0,0); b.u32(0); b.four("mdir"); b.four("appl"); b.zeros(8); b.u8(0); b.close(h);
+    int il=b.open("ilst"); item(b, "\u00a9nam", 1, utf8(m.title)); item(b, "\u00a9ART", 1, utf8(m.artist)); if (m.cover!=null && m.cover.length>0) item(b, "covr", 13, m.cover);
+    b.close(il); b.close(meta); b.close(u); }
+  static byte[] utf8(String s){ try { return s==null||s.isEmpty()? null: s.getBytes("UTF-8"); } catch (Exception e){ return null; } }
+  static void item(B b, String type, int kind, byte[] v){ if (v==null) return; int at=b.n; b.u32(0); for (int i=0;i<4;i++) b.u8(type.charAt(i)); int d=b.open("data"); b.u32(kind); b.u32(0); b.bytes(v); b.close(d); b.close(at); }
   static void matrix(B b){ b.u32(0x10000); b.u32(0); b.u32(0); b.u32(0); b.u32(0x10000); b.u32(0); b.u32(0); b.u32(0); b.u32(0x40000000); }
   static void trak(B b, Track t, int id, List<long[]> chunks, boolean co64){
     long md=movieDur(t), dur=t.duration(); int trak=b.open("trak");
