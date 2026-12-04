@@ -44,7 +44,10 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           ffmpeg -hide_banner -h encoder=libvpx-vp9 2>/dev/null | grep -i "pixel formats" || true
           bash module/test/muxer.sh > head.txt 2>&1 || true; tail -3 head.txt
-          git worktree add -q "$RUNNER_TEMP/base" "$BASE_TAG"; ln -s "$PWD/.deps" "$RUNNER_TEMP/base/.deps"
+          git fetch -q --depth=1 origin tag "$BASE_TAG"; B="$RUNNER_TEMP/base"; git worktree add -q "$B" "$BASE_TAG"; ln -s "$PWD/.deps" "$B/.deps"
+          L=.deps/libs; mkdir -p "$B/build/test"
+          javac -nowarn --release 8 -encoding UTF-8 -cp "$ANDROID_HOME/platforms/android-35/android.jar:$L/extractor.jar:$L/nanojson.jar:$L/jsoup.jar:$L/protobuf-javalite.jar:$L/rhino.jar:$L/jsr305.jar:$L/orgjson-test.jar" \
+            -d "$B/build/test" $(find "$B/module/src" "$B/module/test/stubs" "$B/module/test/src" -name '*.java')
           bash "$RUNNER_TEMP/base/module/test/muxer.sh" > base.txt 2>&1 || true; tail -3 base.txt
           grep '^FAIL' head.txt | sort > hf.txt || true; grep '^FAIL' base.txt | sort > bf.txt || true
           echo "== failures only in this build:"; comm -23 hf.txt bf.txt | tee extra.txt
