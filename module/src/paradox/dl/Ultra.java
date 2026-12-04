@@ -27,10 +27,13 @@ public final class Ultra {
   public static int seenCount(){ return seen.size(); }
   // ---- Shorts: seen tracking + skipping ----
   static boolean shortsOpen(){ return Probe.shortsOpen(); }
+  /** v10.22, called from ShortsRepeatStatePatch.changeShortsRepeatBehavior (smali): true = loop this Short instead of moving on, because its
+   *  comments (or another panel) are open. Auto scroll used to swipe to the next Short and close the comments the person was reading. */
+  public static boolean holdShort(){ try { return Probe.panelOpen() && Probe.shortsOpen(); } catch (Throwable t){ return false; } }
   static String videoId(){ return Probe.videoId(); }
   static final Runnable tick=new Runnable(){ public void run(){ long next=2500; try { Context c=app; if (c!=null && flag(c,SEEN_KEY,false)) { next=500; boolean open=shortsOpen();
           SeenShorts.Act act=seen.tick(open? videoId(): null, open, true, SystemClock.uptimeMillis());
-          if (act==SeenShorts.Act.SKIP) { Log.i(TAG,"skip seen Short"); swipeUp(); }
+          if (act==SeenShorts.Act.SKIP && !Probe.panelOpen()) { Log.i(TAG,"skip seen Short"); swipeUp(); }
           if (seen.isDirty()) saveSeen();
         } else seen.reset(); } catch (Throwable t){ Log.w(TAG,"tick",t); } h.postDelayed(this, next); } };
   private static java.lang.reflect.Method mAct;

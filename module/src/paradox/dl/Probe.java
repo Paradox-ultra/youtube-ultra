@@ -7,6 +7,9 @@ public final class Probe {
   private static Method mCur, mOpen, mVid;
   /** ShortsPlayerState.getCurrent().isOpen() — false when unknown. */
   public static boolean shortsOpen(){ try { if (mCur==null) { Class<?> k=Class.forName("app.morphe.extension.youtube.shared.ShortsPlayerState"); mCur=k.getMethod("getCurrent"); mOpen=k.getMethod("isOpen"); } Object s=mCur.invoke(null); return s!=null && (Boolean)mOpen.invoke(s); } catch (Throwable t){ return false; } }
+  private static Method mPanel;
+  /** EngagementPanel.isOpen(): a comments / description / chapters panel is up - false when unknown. */
+  public static boolean panelOpen(){ try { if (mPanel==null) mPanel=Class.forName("app.morphe.extension.youtube.shared.EngagementPanel").getMethod("isOpen"); return Boolean.TRUE.equals(mPanel.invoke(null)); } catch (Throwable t){ return false; } }
   /** VideoInformation.getVideoId() — null when unknown. */
   public static String videoId(){ try { if (mVid==null) mVid=Class.forName("app.morphe.extension.youtube.shared.VideoInformation").getMethod("getVideoId"); Object o=mVid.invoke(null); return o==null? null: o.toString(); } catch (Throwable t){ return null; } }
   /** Registers a Kotlin Function1 observer on VideoState.getOnChange() that runs onEnded when the new state is ENDED. Throws if the extension differs. */

@@ -36,6 +36,7 @@ so it applies with `patch -p1` from the folder that holds `classesN/`.
 | classes10 | `aion` | caption-translation hook removed (as in the released v10.5) |
 | classes12 | `CustomActionsPatch$CustomAction` | the Download / Auto scroll menu entries |
 | classes12 | `Settings` | download-button overrides on by default |
+| classes12 | `ShortsRepeatStatePatch` | v10.22 (`v1022_smali.py`): a Short loops instead of auto-scrolling while its comments are open |
 | classes12 | `ExternalDownloader*Preference` | settings no longer ask for an external downloader app |
 | classes12 | caption patches (`AutoCaptionsPatch`, `AutoTranslateCaptionsPatch`, `PreferredCaptionLanguagePatch`, `TranslatedCaptionPensPatch`) | their helper methods are stubbed exactly as in the released v10.5 build |
 
