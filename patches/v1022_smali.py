@@ -23,7 +23,9 @@ hook = f"""
     return-object v0
     :ytultra_go
 """
-assert ".locals 3" in s[i:j], "unexpected method header"
+import re
+m = re.search(r"\.(locals|registers) (\d+)", s[i:j]); assert m, "unexpected method header"
+assert int(m.group(2)) - (1 if m.group(1) == "registers" else 0) >= 1, "no free register"
 assert f"{LB}->-$$Nest$fgetytEnumValue({LB})Ljava/lang/Enum;" in s, "enum accessor not found"
 s = s[:j] + hook + s[j:]
 f.write_text(s, encoding="utf-8"); print("v10.22 smali: Shorts hold while comments are open")
