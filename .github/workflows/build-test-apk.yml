@@ -136,7 +136,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/smoke.sh "YouTube_Ultra_v${{ env.NEW_VERSION }}.apk"
+          script: bash scripts/smoke.sh "$RUNNER_TEMP/w/YouTube_Ultra_v10.21.apk" base || true; bash scripts/smoke.sh "YouTube_Ultra_v${{ env.NEW_VERSION }}.apk" build
 
   fast-anything:
     # fast-anything (github.com/EL4CTEO/fast-anything) profiles the app's two conversion engines on the JVM with real fixtures and ranks
