@@ -6,7 +6,7 @@
 
 <p align="center">
   YouTube for Android without ads, with built-in downloads, SponsorBlock and Shorts auto scroll.<br>
-  <a href="https://github.com/chinmays-tanx09/youtube-ultra/releases/latest"><b>Download the latest release</b></a>
+  <a href="https://github.com/Paradox-ultra/youtube-ultra/releases/latest"><b>Download the latest release</b></a>
 </p>
 
 <p align="center">
@@ -41,6 +41,7 @@
 - **v10.15 to v10.20:** hold-to-share fires at 0.38 s and cancels YouTube's own hold menu; the suggestion pill and the bottom bar in Shorts are hidden by default (switches in Settings -> YouTube Ultra -> Shorts); the Shorts hold menu has a **Hide buttons / Show buttons** item (it reuses the unused Gemini slot) that flips all the Shorts hide switches together.
 - **Shorts switches and gesture** (v10.14): in Settings -> YouTube Ultra -> Shorts, separate hide switches (all off by default) for the Save, Share, Remix, Sound and Subscribe buttons, the channel name and logo, and the Short title (existing patches, surfaced), plus **Hold on a Short to share it** (on by default; master switch "Shorts gestures"). Code: `module/src/paradox/dl/UltraG.java`, `UltraGLogic.java`; test `module/test/src/UltraGTest.java`. Double-tap like and tap pause/play are YouTube's own Shorts gestures. Summary lines under the YouTube Ultra settings entries were removed.
 - **Queue and offline Watch later** (v10.13): add a video from the **Download** sheet ("Add to queue" / "Watch later") or from Android's Share sheet ("Add to queue (YouTube Ultra)" / "Watch later (YouTube Ultra)"). Both lists are in Settings -> YouTube Ultra and as two buttons on the Downloads page: play, play next, move up/down, remove, clear, download. A video that is downloaded plays in the built-in offline player with previous/next and automatic advance; one that is not downloaded opens in YouTube (the app moves to the next queued video when it ends). The lists are stored in app-private storage with a backup copy, like the downloads list.
+- **v10.22 (speed and fixes):** the Downloads list updates in place instead of being rebuilt twice a second (smooth scrolling, the ⋮ menu no longer closes during a download), thumbnails are decoded small and off the main thread with a bounded cache (long lists no longer run out of memory), the progress bar's sheen no longer allocates every frame, starting a download reuses the video data the Download sheet just loaded (one lookup instead of two), MP4 saving reads source files in 256 KB windows (≈32× fewer read calls), a download whose link can't be refreshed now fails with a clear reason instead of a blank error, a flaky connection that keeps making progress no longer runs out of retries, and the seen-Shorts list is read and written off the main thread. Update check and "official download" links point at Paradox-ultra/youtube-ultra.
 - **Intro animation**: plays on the first launch after install and once after each update, in portrait or landscape (fitted, never cropped). Every other launch opens YouTube straight away. Tap to skip.
 - **Installs next to the regular YouTube app** (package `app.paradox.youtube`).
 
@@ -49,9 +50,9 @@
 Needs **Android 8.0 or newer**.
 
 1. **Install MicroG first.** You need it to sign in with your Google account.
-   Download **MicroG-RE** from the [latest release](https://github.com/chinmays-tanx09/youtube-ultra/releases/latest): `MicroG-RE_7.2.2_arm64-v8a.apk` for most phones, or `MicroG-RE_7.2.2.apk` (universal) if you're not sure.
+   Download **MicroG-RE** from the [latest release](https://github.com/Paradox-ultra/youtube-ultra/releases/latest): `MicroG-RE_7.2.2_arm64-v8a.apk` for most phones, or `MicroG-RE_7.2.2.apk` (universal) if you're not sure.
    Official source: [MorpheApp/MicroG-RE](https://github.com/MorpheApp/MicroG-RE/releases).
-2. **Install YouTube Ultra.** Download `YouTube_Ultra_v10.20.apk` from the [latest release](https://github.com/chinmays-tanx09/youtube-ultra/releases/latest) and open it. If Android asks, allow installs from your browser or file manager.
+2. **Install YouTube Ultra.** Download `YouTube_Ultra_v10.20.apk` from the [latest release](https://github.com/Paradox-ultra/youtube-ultra/releases/latest) and open it. If Android asks, allow installs from your browser or file manager.
 3. **Sign in.** Open YouTube Ultra, tap your profile icon, then sign in. MicroG will ask for your Google account.
 
 You can watch without signing in. Without MicroG, YouTube Ultra still works signed out and shows a "MicroG needed to sign in" sheet.
@@ -62,7 +63,7 @@ You can watch without signing in. Without MicroG, YouTube Ultra still works sign
 
 ## Official builds only
 
-Official builds are signed with the developer's private key, and YouTube Ultra checks its own signature every time it starts. If someone modifies and re-signs it, it shows "Modified copy" and closes. Only releases from this repository's [Releases](https://github.com/chinmays-tanx09/youtube-ultra/releases) page are genuine.
+Official builds are signed with the developer's private key, and YouTube Ultra checks its own signature every time it starts. If someone modifies and re-signs it, it shows "Modified copy" and closes. Only releases from this repository's [Releases](https://github.com/Paradox-ultra/youtube-ultra/releases) page are genuine.
 
 ## Source code
 
@@ -84,7 +85,7 @@ You need Linux (or WSL on Windows), **JDK 21**, Python 3, `patch`, `curl`, `zip`
 1. Get the stock **YouTube 20.05.46** universal APK (nodpi, `com.google.android.youtube`, versionCode 1552692672).
 2. Build:
    ```sh
-   git clone https://github.com/chinmays-tanx09/youtube-ultra.git
+   git clone https://github.com/Paradox-ultra/youtube-ultra.git
    cd youtube-ultra
    export ANDROID_HOME=$HOME/Android/Sdk
 

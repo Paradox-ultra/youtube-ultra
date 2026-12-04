@@ -7,6 +7,9 @@ public final class Ultra {
   static final String TAG="YouTubeUltra", SEEN_KEY="ytultra_skip_seen_shorts", AUTODL_KEY="ytultra_queue_autodownload", AUTOPLAY_KEY="ytultra_queue_autoplay", PREFS="revanced";
   static final SeenShorts seen=new SeenShorts(); static volatile Context app; static boolean started;
   static final Handler h=new Handler(Looper.getMainLooper());
+  /** File work (seen-Shorts list: up to 4000 ids, fsync) runs here, never on the main thread (it ran inside MainActivity.onCreate and every 500 ms in Shorts). */
+  static final java.util.concurrent.ExecutorService IO=java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"ytultra-io"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
+  static volatile boolean saving, loaded;
   /** Which preference XML the extension's settings fragment inflates: ours when the screen was opened from Settings -> YouTube Ultra. */
   public static String prefsXml(PreferenceFragment f){ try { Activity a=f.getActivity(); if (a!=null && a.getIntent()!=null && a.getIntent().hasExtra("ytultra")) return "ytultra_prefs"; } catch (Throwable t){ Log.w(TAG,"prefsXml",t); } return "revanced_prefs"; }
   public static String toolbarTitle(Activity a){ try { if (a!=null && a.getIntent()!=null && a.getIntent().hasExtra("ytultra")) return "YouTube Ultra"; } catch (Throwable t){}
@@ -16,10 +19,11 @@ public final class Ultra {
   static File dir(Context c){ return c.getFilesDir(); }
   /** Called once per start from MainActivity.onCreate (through Microg.missing, after the anti-tamper check). Never throws. */
   public static synchronized void init(Activity a){ UltraG.install(a); try { if (a==null) return; app=a.getApplicationContext(); if (started) return; started=true;
-      File d=dir(app); seen.load(new File(d,"ytultra_seen_shorts.txt"), new File(d,"ytultra_seen_shorts.bak"));
+      final File d=dir(app); IO.execute(() -> { seen.load(new File(d,"ytultra_seen_shorts.txt"), new File(d,"ytultra_seen_shorts.bak")); loaded=true; Log.i(TAG,"seen loaded: "+seen.size()); });
       h.postDelayed(tick, 2000); observeVideoEnd(); Log.i(TAG,"init, seen="+seen.size()); } catch (Throwable t){ Log.e(TAG,"init",t); } }
-  static void saveSeen(){ Context c=app; if (c==null) return; File d=dir(c); seen.save(new File(d,"ytultra_seen_shorts.txt"), new File(d,"ytultra_seen_shorts.bak"), new File(d,"ytultra_seen_shorts.tmp")); }
-  public static void clearSeen(Context c){ Context x= app!=null? app: c; if (x==null) return; seen.clear(); File d=dir(x); seen.save(new File(d,"ytultra_seen_shorts.txt"), new File(d,"ytultra_seen_shorts.bak"), new File(d,"ytultra_seen_shorts.tmp")); }
+  static void saveSeen(){ final Context c=app; if (c==null || saving || !loaded) return; saving=true; IO.execute(() -> { try { saveSeenNow(c); } finally { saving=false; } }); }
+  static void saveSeenNow(Context c){ File d=dir(c); seen.save(new File(d,"ytultra_seen_shorts.txt"), new File(d,"ytultra_seen_shorts.bak"), new File(d,"ytultra_seen_shorts.tmp")); }
+  public static void clearSeen(Context c){ final Context x= app!=null? app: c; if (x==null) return; seen.clear(); IO.execute(() -> saveSeenNow(x)); }
   public static int seenCount(){ return seen.size(); }
   // ---- Shorts: seen tracking + skipping ----
   static boolean shortsOpen(){ return Probe.shortsOpen(); }
@@ -29,7 +33,8 @@ public final class Ultra {
           if (act==SeenShorts.Act.SKIP) { Log.i(TAG,"skip seen Short"); swipeUp(); }
           if (seen.isDirty()) saveSeen();
         } else seen.reset(); } catch (Throwable t){ Log.w(TAG,"tick",t); } h.postDelayed(this, next); } };
-  static Activity activity(){ try { return (Activity)Class.forName("app.morphe.extension.shared.utils.Utils").getMethod("getActivity").invoke(null); } catch (Throwable t){ return null; } }
+  private static java.lang.reflect.Method mAct;
+  static Activity activity(){ try { if (mAct==null) mAct=Class.forName("app.morphe.extension.shared.utils.Utils").getMethod("getActivity"); return (Activity)mAct.invoke(null); } catch (Throwable t){ return null; } }
   /** A swipe from the lower to the upper part of the screen, as a finger would: YouTube's own Shorts pager then moves to the next Short. */
   static void swipeUp(){ final Activity a=activity(); if (a==null) return; final View v=a.getWindow().getDecorView(); final int w=v.getWidth(), hh=v.getHeight(); if (w<=0 || hh<=0) return;
     final float x=w*0.5f, y0=hh*0.74f, y1=hh*0.26f; final long t0=SystemClock.uptimeMillis(); final int steps=8;

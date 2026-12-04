@@ -40,14 +40,14 @@ import java.util.regex.Pattern;
  * Paradox "Update available" card.
  *
  * On app start (at most once every 12 hours) it reads the app's own GitHub releases list,
- * https://api.github.com/repos/chinmays-tanx09/REPO/releases, and picks the newest release that is
+ * https://api.github.com/repos/Paradox-ultra/REPO/releases, and picks the newest release that is
  * not a draft or pre-release, has an .apk asset and a "versionCode: N" line in its notes. If N is
  * higher than the installed versionCode it shows a card: Download (opens the APK link in the
  * browser), Later, Skip this version. No installing inside the app, no telemetry, no extra
  * permissions (INTERNET only), and any network or parse error is silent.
  */
 public final class UpdateCheck {
-    public static final String OWNER = "chinmays-tanx09";
+    public static final String OWNER = "Paradox-ultra";
     private static final String PREFS = "paradox_update";
     private static final long OK_INTERVAL = 12L * 60 * 60 * 1000;   // after a successful check
     private static final long RETRY_INTERVAL = 2L * 60 * 60 * 1000; // after a failed one (offline etc.)

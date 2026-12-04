@@ -115,13 +115,16 @@ public final class Ui {
 
   /** Rounded progress bar with an animated sheen sweeping across the filled part while downloading. */
   public static final class SheenBar extends View { int fill, track, glow; float prog; boolean active=true; final Paint pa=new Paint(Paint.ANTI_ALIAS_FLAG); final RectF rf=new RectF();
+    // one gradient per band width, moved with a matrix: the old code allocated a new LinearGradient every frame (30 per second per bar)
+    LinearGradient sheen; float sheenBand=-1; final Matrix mx=new Matrix();
     public SheenBar(Context c, int fill, int track){ super(c); this.fill=fill; this.track=track; glow=0xB3FFFFFF; }
-    public void setProgress(int pct, boolean running){ prog=Math.max(0,Math.min(100,pct))/100f; active=running; invalidate(); }
+    public void setProgress(int pct, boolean running){ float np=Math.max(0,Math.min(100,pct))/100f; if (np==prog && running==active) return; prog=np; active=running; invalidate(); }
     @Override protected void onDraw(Canvas c){ float w=getWidth(), h=getHeight(), r=h/2f; pa.setShader(null); pa.setColor(track); rf.set(0,0,w,h); c.drawRoundRect(rf,r,r,pa);
       float fw=Math.max(prog>0? h: 0, w*prog); if (fw<=0) return; rf.set(0,0,fw,h); pa.setColor(fill); c.drawRoundRect(rf,r,r,pa);
-      if (!active || prog>=1f) return;
+      if (!active || prog>=1f || !isShown()) return;
       float band=Math.max(h*14, w*0.3f), ph=(SystemClock.uptimeMillis()%1600)/1600f, x=-band+ph*(fw+band);
-      pa.setShader(new LinearGradient(x,0,x+band,0,new int[]{0x00FFFFFF, glow, 0x00FFFFFF},null,Shader.TileMode.CLAMP)); c.save(); c.clipRect(rf); c.drawRoundRect(rf,r,r,pa); c.restore(); pa.setShader(null);
+      if (sheen==null || band!=sheenBand) { sheen=new LinearGradient(0,0,band,0,new int[]{0x00FFFFFF, glow, 0x00FFFFFF},null,Shader.TileMode.CLAMP); sheenBand=band; }
+      mx.setTranslate(x,0); sheen.setLocalMatrix(mx); pa.setShader(sheen); c.save(); c.clipRect(rf); c.drawRoundRect(rf,r,r,pa); c.restore(); pa.setShader(null);
       postInvalidateDelayed(32); } }
 
   // ---------------------------------------------------------------- bottom sheet

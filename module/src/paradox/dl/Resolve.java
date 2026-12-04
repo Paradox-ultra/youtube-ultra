@@ -49,9 +49,17 @@ public final class Resolve {
   /** Time for routes 1-4 together; the public extractor always gets its turn after. */
   static long BUDGET_MS=45000;
 
-  public static StreamInfo info(String url) throws Exception { return info(url, null); }
+  /** Speed: the Download sheet has just resolved this video when the download service asks again a second later; reuse that answer for a short while
+   *  (googlevideo links stay valid for hours) instead of running every route a second time. A refresh after HTTP 403 always resolves fresh. */
+  static final long CACHE_MS=4*60*1000; static final Map<String,Object[]> CACHE=new HashMap<>();
+  public static StreamInfo info(String url) throws Exception { String k=cacheKey(url);
+    synchronized(CACHE){ Object[] e=CACHE.get(k); if (e!=null && (System.nanoTime()/1000000L)-(Long)e[0]<CACHE_MS) return (StreamInfo)e[1]; }
+    StreamInfo si=info(url, null); synchronized(CACHE){ if (CACHE.size()>16) CACHE.clear(); CACHE.put(k, new Object[]{(System.nanoTime()/1000000L), si}); } return si; }
+  static String cacheKey(String url){ String id=null; try { id=videoId(url); } catch (Throwable t){} return (id!=null? id: String.valueOf(url))+"|"+(Account.headers()==null? "anon": "acct"); }
+  static void forget(String url){ synchronized(CACHE){ CACHE.remove(cacheKey(url)); } }
   /** failedUrl: a stream link that just stopped working (refresh after HTTP 403): the route that gave it is skipped. */
   public static StreamInfo info(final String url, String failedUrl) throws Exception {
+    if (failedUrl!=null) forget(url);
     Net.init(); String id=videoId(url); final String pub= id!=null? "https://www.youtube.com/watch?v="+id: url;
     Map<String,String> h=Account.headers();
     return resolve(url, id, routes(h), new Callable<StreamInfo>(){ public StreamInfo call() throws Exception { return StreamInfo.getInfo(ServiceList.YouTube, pub); } }, Net.sourceOf(failedUrl), h!=null); }

@@ -8,7 +8,7 @@ import java.security.MessageDigest;
 public final class Guard {
   /** Release signing certificate (SHA-256 of its DER). v10.21 moved to a new key (CN=YouTube Ultra, O=Paradox); v10.20 and older used 0a78f9ca…ad62. */
   public static final String CERT_SHA256="9992fc2f6eb9c14905a4d7b6d55eb93b92946094c2eab4e11b4424b84368c3df";
-  public static final String OFFICIAL="https://github.com/chinmays-tanx09/youtube-ultra/releases/latest";
+  public static final String OFFICIAL="https://github.com/Paradox-ultra/youtube-ultra/releases/latest";
   static final String TAG="ParadoxGuard";
   static volatile int state; // 0 unchecked, 1 genuine/unknown, 2 modified
   static volatile boolean shown;
@@ -40,17 +40,17 @@ public final class Guard {
     h.postDelayed(() -> kill(a), 60000);
     try {
       new AlertDialog.Builder(a).setTitle("Modified copy")
-        .setMessage("This copy of YouTube Ultra was modified and re-signed by someone else, so it won't run.\n\nDownload the official YouTube Ultra from:\ngithub.com/chinmays-tanx09/youtube-ultra")
+        .setMessage("This copy of YouTube Ultra was modified and re-signed by someone else, so it won't run.\n\nDownload the official YouTube Ultra from:\ngithub.com/Paradox-ultra/youtube-ultra")
         .setCancelable(false)
         .setPositiveButton("Download official", (d,w) -> { open(a); h.postDelayed(() -> kill(a), 400); })
         .setNegativeButton("Close", (d,w) -> kill(a)).show();
     } catch (Throwable t){ Log.e(TAG,"dialog",t);
-      try { Toast.makeText(a.getApplicationContext(),"Modified copy. Download the official YouTube Ultra from github.com/chinmays-tanx09/youtube-ultra",Toast.LENGTH_LONG).show(); } catch (Throwable t2){}
+      try { Toast.makeText(a.getApplicationContext(),"Modified copy. Download the official YouTube Ultra from github.com/Paradox-ultra/youtube-ultra",Toast.LENGTH_LONG).show(); } catch (Throwable t2){}
       h.postDelayed(() -> kill(a), 3500); } }
   static void open(Activity a){ try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable t){ Log.e(TAG,"open",t); } }
   static void kill(Activity a){ try { a.finishAffinity(); } catch (Throwable t){} android.os.Process.killProcess(android.os.Process.myPid()); System.exit(0); }
   /** MicroG sheet "Download" button: open the official release page (MicroG APK is attached there). */
   public static void getMicrog(Activity a){
     try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-    catch (Throwable t){ Log.e(TAG,"microg page",t); try { Toast.makeText(a,"Open github.com/chinmays-tanx09/youtube-ultra to get MicroG",Toast.LENGTH_LONG).show(); } catch (Throwable t2){} } }
+    catch (Throwable t){ Log.e(TAG,"microg page",t); try { Toast.makeText(a,"Open github.com/Paradox-ultra/youtube-ultra to get MicroG",Toast.LENGTH_LONG).show(); } catch (Throwable t2){} } }
 }

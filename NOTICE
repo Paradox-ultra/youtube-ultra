@@ -1,5 +1,5 @@
 YouTube Ultra
-Copyright (C) 2026 Chinmay Shastry (github.com/chinmays-tanx09)
+Copyright (C) 2026 Chinmay Shastry (github.com/Paradox-ultra)
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License version 3 (see LICENSE), together
@@ -20,7 +20,7 @@ Additional Terms (GPLv3 section 7) for YouTube Ultra
 7(b) Preservation of notices. Every copy or derivative work, in source or
      binary form, must keep this NOTICE file (including the third-party
      notices below) and show the attribution "Based on YouTube Ultra by
-     Chinmay Shastry (github.com/chinmays-tanx09)" to its users.
+     Chinmay Shastry (github.com/Paradox-ultra)" to its users.
 
 7(c) No misrepresentation of origin. You may not present a modified version
      as the official YouTube Ultra. Modified versions must be clearly marked
@@ -33,7 +33,7 @@ Additional Terms (GPLv3 section 7) for YouTube Ultra
      intro animation and artwork (the files in branding/ and images/).
      Those stay (C) Chinmay Shastry, all rights reserved, and may only be
      used in the official builds published at
-     https://github.com/chinmays-tanx09/youtube-ultra/releases
+     https://github.com/Paradox-ultra/youtube-ultra/releases
 
 Official builds are signed with the developer's private key and verify their
 own signature at launch (module/src/paradox/dl/Guard.java). The signing key is

@@ -4,7 +4,14 @@ import java.io.File; import java.util.*;
 /** Our downloads list as a self-refreshing view. Hosted by DownloadsActivity and, embedded, inside YouTube's own You -> Downloads page. */
 public class DownloadsPage extends FrameLayout implements Store.Listener {
   Ui.Pal P; int TXT, SUB; final boolean embedded;
-  final ScrollView sv; final LinearLayout list; final Handler h=new Handler(Looper.getMainLooper()); boolean pending, live; final Map<String,Bitmap> thumbs=new HashMap<>();
+  final ScrollView sv; final LinearLayout list; final Handler h=new Handler(Looper.getMainLooper()); boolean pending, live;
+  /** Thumbnails decoded at row size (160x90 dp), at most ~12 MB, off the main thread. The old cache decoded every thumbnail at half its full size on the
+   *  main thread and never let go of any (hundreds of downloads = hundreds of MB, then an out-of-memory crash). */
+  static final android.util.LruCache<String,Bitmap> THUMBS=new android.util.LruCache<String,Bitmap>(12*1024*1024){ @Override protected int sizeOf(String k, Bitmap b){ return b.getByteCount(); } };
+  static final java.util.concurrent.ExecutorService DECODE=java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"paradox-thumbs"); t.setPriority(Thread.MIN_PRIORITY); t.setDaemon(true); return t; });
+  /** Rows on screen by item id: a progress tick updates their text and bar in place instead of rebuilding the whole list. */
+  static final class RowRef { TextView status; Ui.SheenBar bar; }
+  final Map<String,RowRef> rows=new HashMap<>(); String shape;
   public DownloadsPage(Context c, boolean embedded){ super(c); this.embedded=embedded; P=Ui.pal(c); TXT=P.text; SUB=P.sub;
     setBackgroundColor(P.bg);
     sv=new ScrollView(c); sv.setClipToPadding(false); sv.setFillViewport(true); list=new LinearLayout(c); list.setOrientation(LinearLayout.VERTICAL); list.setPadding(0,Ui.dp(c,4),0,Ui.dp(c,16)); sv.addView(list, new FrameLayout.LayoutParams(-1,-2));
@@ -18,8 +25,12 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
   void start(){ if (live) return; live=true; Store.listen(this); render();
     final Context ac=getContext().getApplicationContext(); new Thread(new Runnable(){ public void run(){ if (Store.adoptSaved(ac)) Store.notifyChanged(); } }, "paradox-adopt").start(); }   // v10.12: files saved in Movies/Music/YouTube Ultra always show up here
   void stop(){ if (!live) return; live=false; Store.unlisten(this); }
-  @Override public void changed(){ if (pending) return; pending=true; h.postDelayed(() -> { pending=false; if (live) render(); }, 400); }
-  Bitmap thumb(Store.Item it){ if (it.thumb==null || it.thumb.isEmpty()) return null; Bitmap b=thumbs.get(it.thumb); if (b==null && new File(it.thumb).exists()){ BitmapFactory.Options o=new BitmapFactory.Options(); o.inSampleSize=2; b=BitmapFactory.decodeFile(it.thumb,o); if (b!=null) thumbs.put(it.thumb,b);} return b; }
+  @Override public void changed(){ h.post(() -> { if (pending) return; pending=true; h.postDelayed(() -> { pending=false; if (live) render(); }, 300); }); }   // called from download threads: touch state on the main thread only
+  void thumb(final Store.Item it, final ImageView iv){ final String f=it.thumb; iv.setTag(f); if (f==null || f.isEmpty()) return; Bitmap b=THUMBS.get(f); if (b!=null) { iv.setImageBitmap(b); return; }
+    final int tw=Ui.dp(getContext(),160), th=Ui.dp(getContext(),90);
+    DECODE.execute(() -> { try { Bitmap got=THUMBS.get(f); if (got==null) { if (!new File(f).exists()) return; BitmapFactory.Options o=new BitmapFactory.Options(); o.inJustDecodeBounds=true; BitmapFactory.decodeFile(f,o);
+          int ss=1; while (o.outWidth/(ss*2)>=tw && o.outHeight/(ss*2)>=th) ss*=2; o=new BitmapFactory.Options(); o.inSampleSize=ss; o.inPreferredConfig=Bitmap.Config.RGB_565; got=BitmapFactory.decodeFile(f,o); if (got==null) return; THUMBS.put(f,got); }
+        final Bitmap g=got; h.post(() -> { if (f.equals(iv.getTag())) iv.setImageBitmap(g); }); } catch (Throwable t){ android.util.Log.w("ParadoxDL","thumb",t); } }); }
   static boolean active(Store.Item it){ return !it.status.equals("done"); }
   TextView header(String s){ Context c=getContext(); TextView t=Ui.medium(c,s,16,TXT); t.setPadding(Ui.dp(c,16),Ui.dp(c,12),Ui.dp(c,16),Ui.dp(c,6)); return t; }
   /** v10.13: the two lists (queue, offline Watch later) one tap from Downloads. */
@@ -28,7 +39,13 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,Ui.dp(c,36)); if (k==1) lp.leftMargin=Ui.dp(c,8); r.addView(t,lp);
       t.setOnClickListener(v -> { Intent i=new Intent(c, QueueActivity.class).putExtra("list", later? QueueStore.LATER: QueueStore.QUEUE); if (!(c instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); }); }
     return r; }
-  public void render(){ final Context c=getContext(); Ui.Pal np=Ui.pal(c); if (np.dark!=P.dark){ P=np; TXT=P.text; SUB=P.sub; setBackgroundColor(P.bg); thumbs.clear(); } list.removeAllViews(); list.addView(shortcuts(c)); List<Store.Item> all=Store.all(c);
+  /** Everything that decides which views the list has; a download's percent/speed/size is not part of it. */
+  String shape(List<Store.Item> all, Context c){ StringBuilder b=new StringBuilder(256); QueueStore qs=QueueRun.store(c); b.append(P.dark).append(qs.size(QueueStore.QUEUE)).append('/').append(qs.size(QueueStore.LATER)).append('\n');
+    for (Store.Item it: all) b.append(it.id).append('|').append(it.status).append('|').append(it.title).append('|').append(it.label).append('|').append(it.thumb).append('|').append(it.channel).append('|').append(it.error).append('\n'); return b.toString(); }
+  public void render(){ final Context c=getContext(); Ui.Pal np=Ui.pal(c); if (np.dark!=P.dark){ P=np; TXT=P.text; SUB=P.sub; setBackgroundColor(P.bg); } List<Store.Item> all=Store.all(c);
+    String sh=shape(all,c);
+    if (sh.equals(shape) && rows.size()>0) { for (Store.Item it: all) { RowRef r=rows.get(it.id); if (r==null) continue; String st=statusText(it); if (!st.contentEquals(r.status.getText())) r.status.setText(st); if (r.bar!=null) r.bar.setProgress(it.progress, running(it)); } return; }   // a progress tick: update in place, no rebuild (keeps the scroll position and an open ⋮ menu)
+    shape=sh; rows.clear(); final int sy=sv.getScrollY(); list.removeAllViews(); list.addView(shortcuts(c)); sv.post(() -> sv.scrollTo(0, sy));
     if (all.isEmpty()){ LinearLayout e=new LinearLayout(c); e.setOrientation(LinearLayout.VERTICAL); e.setGravity(Gravity.CENTER_HORIZONTAL); e.setPadding(Ui.dp(c,24),Ui.dp(c,96),Ui.dp(c,24),0);
       FrameLayout ib=new FrameLayout(c); ib.setBackground(Ui.round(P.chip, Ui.dp(c,28), 0)); ImageView i=new ImageView(c); i.setImageDrawable(new Ui.Icon(Ui.I_DOWNLOAD,SUB)); ib.addView(i,new FrameLayout.LayoutParams(Ui.dp(c,40),Ui.dp(c,40),Gravity.CENTER)); e.addView(ib,new LinearLayout.LayoutParams(Ui.dp(c,88),Ui.dp(c,88)));
       TextView m=Ui.medium(c,"No downloads yet",20,TXT); m.setGravity(Gravity.CENTER); m.setPadding(0,Ui.dp(c,20),0,Ui.dp(c,6)); e.addView(m);
@@ -40,21 +57,16 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
   View row(final Store.Item it){ final Context c=getContext();
       LinearLayout row=new LinearLayout(c); row.setPadding(Ui.dp(c,16),Ui.dp(c,8),Ui.dp(c,4),Ui.dp(c,8)); Ui.setRow(row,P); row.setStateListAnimator(Ui.pressAnim(0.98f));
       FrameLayout tf=new FrameLayout(c); ImageView iv=new ImageView(c); iv.setScaleType(ImageView.ScaleType.CENTER_CROP); iv.setBackgroundColor(P.chip);
-      Bitmap bm=thumb(it); if (bm!=null) iv.setImageBitmap(bm); tf.addView(iv,new FrameLayout.LayoutParams(-1,-1));
+      thumb(it, iv); tf.addView(iv,new FrameLayout.LayoutParams(-1,-1)); RowRef ref=new RowRef(); rows.put(it.id, ref);
       String badge= it.audio? "♪ audio": it.label; if (badge!=null && !badge.isEmpty()){ TextView bd=Ui.text(c,badge,11,0xFFFFFFFF,false); bd.setBackground(Ui.round(0xCC000000, Ui.dp(c,4),0)); bd.setPadding(Ui.dp(c,4),Ui.dp(c,1),Ui.dp(c,4),Ui.dp(c,1));
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END); lp.setMargins(0,0,Ui.dp(c,4),Ui.dp(c, it.status.equals("done")? 4: 16)); tf.addView(bd,lp); }
-      if (!it.status.equals("done")){ Ui.SheenBar pb=new Ui.SheenBar(c, 0xFFFFFFFF, 0x66000000); pb.setProgress(it.progress, it.status.equals("downloading")||it.status.equals("merging")||it.status.equals("converting")||it.status.equals("resolving")||it.status.equals("queued"));
+      if (!it.status.equals("done")){ Ui.SheenBar pb=new Ui.SheenBar(c, 0xFFFFFFFF, 0x66000000); pb.setProgress(it.progress, running(it)); ref.bar=pb;
         FrameLayout.LayoutParams pl=new FrameLayout.LayoutParams(-1,Ui.dp(c,4),Gravity.BOTTOM); pl.setMargins(Ui.dp(c,6),0,Ui.dp(c,6),Ui.dp(c,6)); tf.addView(pb,pl); }
       row.addView(tf,new LinearLayout.LayoutParams(Ui.dp(c,160),Ui.dp(c,90)));
       LinearLayout col=new LinearLayout(c); col.setOrientation(LinearLayout.VERTICAL); col.setPadding(Ui.dp(c,12),0,0,0);
       TextView ti=Ui.text(c,it.title,15,TXT,false); ti.setMaxLines(2); ti.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(ti);
-      String st;
-      switch (it.status){ case "downloading": st="Downloading · "+it.progress+"%\n"+Ui.size(it.done)+" / "+Ui.size(it.total)+" · "+String.format(Locale.US,"%.1f MB/s", it.speed/1048576); break;
-        case "done": st=(it.channel==null||it.channel.isEmpty()? "": it.channel+" · ")+Ui.size(it.total); break;
-        case "failed": st= reason(it)+" · tap to retry"; break;
-        case "converting": st="Converting to MP3 · "+it.progress+"%"; break; case "merging": st= it.audio? "Saving MP3…": (it.progress>0 && it.progress<100? "Saving MP4 · "+it.progress+"%": "Saving MP4…"); break; case "resolving": st="Preparing…"; break;
-        case "paused": case "cancelled": st="Paused · "+it.progress+"% · tap to resume"; break; default: st="Waiting…"; }
-      TextView s=Ui.text(c,st,13,it.status.equals("failed")? (P.dark? 0xFFFF8A80: 0xFFC62828): SUB,false); s.setPadding(0,Ui.dp(c,4),0,0); s.setMaxLines(3); s.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(s);   // the light-theme red was unreadable on white
+      String st=statusText(it);
+      TextView s=Ui.text(c,st,13,it.status.equals("failed")? (P.dark? 0xFFFF8A80: 0xFFC62828): SUB,false); s.setPadding(0,Ui.dp(c,4),0,0); s.setMaxLines(3); s.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(s); ref.status=s;   // the light-theme red was unreadable on white
       row.addView(col,new LinearLayout.LayoutParams(0,-2,1f));
       FrameLayout menu=new FrameLayout(c); android.graphics.drawable.GradientDrawable mm=new android.graphics.drawable.GradientDrawable(); mm.setShape(android.graphics.drawable.GradientDrawable.OVAL); mm.setColor(0xFFFFFFFF);
       menu.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(P.ripple), null, mm)); menu.setClickable(true); menu.setContentDescription("Action menu"); ImageView mic=new ImageView(c); mic.setImageDrawable(new Ui.Icon(Ui.I_MORE,TXT)); menu.addView(mic,new FrameLayout.LayoutParams(Ui.dp(c,20),Ui.dp(c,20),Gravity.CENTER));
@@ -74,18 +86,24 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
             case 6: DownloadService.start(c, it.id); break;
             case 7: dialog(c).setTitle("Download failed").setMessage(it.error).setPositiveButton("Retry",(d,w) -> DownloadService.start(c,it.id)).setNegativeButton("Close",null).show(); return true;
             default: Open.share(c, it); } } catch (Throwable t){ android.util.Log.e("ParadoxDL","menu",t); }
-          render(); return true; }); pm.show(); });
+          shape=null; render(); return true; }); pm.show(); });
       return row; }
+  static boolean running(Store.Item it){ return it.status.equals("downloading")||it.status.equals("merging")||it.status.equals("converting")||it.status.equals("resolving")||it.status.equals("queued"); }
+  static String statusText(Store.Item it){ switch (it.status){ case "downloading": return "Downloading · "+it.progress+"%\n"+Ui.size(it.done)+" / "+Ui.size(it.total)+" · "+String.format(Locale.US,"%.1f MB/s", it.speed/1048576);
+      case "done": return (it.channel==null||it.channel.isEmpty()? "": it.channel+" · ")+Ui.size(it.total);
+      case "failed": return reason(it)+" · tap to retry";
+      case "converting": return "Converting to MP3 · "+it.progress+"%"; case "merging": return it.audio? "Saving MP3…": (it.progress>0 && it.progress<100? "Saving MP4 · "+it.progress+"%": "Saving MP4…"); case "resolving": return "Preparing…";
+      case "paused": case "cancelled": return "Paused · "+it.progress+"% · tap to resume"; default: return "Waiting…"; } }
   static boolean stopped(Store.Item it){ return it.status.equals("paused")||it.status.equals("cancelled")||it.status.equals("failed"); }
   /** First line of the saved error (was a bare "Download failed" for everything except MP3/MP4 errors). */
   static String reason(Store.Item it){ String e= it.error==null? "": it.error.trim(); if (e.isEmpty()) return "Download failed"; int nl=e.indexOf('\n'); if (nl>0) e=e.substring(0,nl).trim(); if (e.length()>90) e=e.substring(0,87)+"…"; return e; }
   android.app.AlertDialog.Builder dialog(Context c){ return new android.app.AlertDialog.Builder(c, P.dark? android.R.style.Theme_DeviceDefault_Dialog_Alert: android.R.style.Theme_DeviceDefault_Light_Dialog_Alert); }
-  void dropThumb(Store.Item it){ try { if (it.thumb!=null && !it.thumb.isEmpty()) { thumbs.remove(it.thumb); new File(it.thumb).delete(); } } catch (Throwable t){} }
+  void dropThumb(Store.Item it){ try { if (it.thumb!=null && !it.thumb.isEmpty()) { THUMBS.remove(it.thumb); new File(it.thumb).delete(); } } catch (Throwable t){} }
   /** Deleting a finished download removes the file from the phone, so ask first (it used to happen on one tap), and say so when Android kept the file. */
   void confirmDelete(final Context c, final Store.Item it){
     dialog(c).setTitle("Delete download?").setMessage("“"+it.title+"” will be deleted from your phone and from "+(it.audio? "Music": "your gallery")+".")
       .setNegativeButton("Cancel", null).setPositiveButton("Delete", (d,w) -> { boolean gone=false;
         try { if (it.path==null || it.path.isEmpty()) gone=true; else if (it.path.startsWith("content:")) gone= c.getContentResolver().delete(Uri.parse(it.path),null,null)>0 || !Open.exists(c, Uri.parse(it.path)); else { File f=new File(it.path); gone= f.delete() || !f.exists(); } } catch (Throwable e){ gone=false; }
-        Store.remove(c,it); dropThumb(it); render();
+        Store.remove(c,it); dropThumb(it); shape=null; render();
         if (!gone) android.widget.Toast.makeText(c, "Removed from the list. Android didn't let YouTube Ultra delete the file itself (it was saved by an earlier install); delete it from your gallery.", android.widget.Toast.LENGTH_LONG).show(); }).show(); }
 }
