@@ -91,7 +91,10 @@ jobs:
           unzip -p "$W/$BASE_APK" classes13.dex | grep -a -q 'Lparadox/dl/Guard;'
           cp build/module/classes.dex "$W/app/classes13.dex"
           rm -rf "$W/app/unknown/paradox"; mkdir -p "$W/app/unknown"; cp -r build/module/res/paradox "$W/app/unknown/"
-          sed -i -E "s/(versionCode: )'?[0-9]+'?/\1$NEW_CODE/; s/(versionName: ).*/\1$NEW_VERSION/" "$W/app/apktool.yml"
+          # only the versionCode changes. versionName MUST stay the stock YouTube version (20.05.46): YouTube sends it to its servers as
+          # clientVersion, and any other value (e.g. "10.22") makes every page fail with "There was a problem with the server [404]".
+          sed -i -E "s/(versionCode: )'?[0-9]+'?/\1$NEW_CODE/" "$W/app/apktool.yml"
+          grep -q "versionName: '\?20\.05\.46" "$W/app/apktool.yml"
           grep -A3 versionInfo "$W/app/apktool.yml"
           java -Xmx4g -jar .deps/apktool.jar b -j 4 -o "$W/unsigned.apk" "$W/app"
           "$BT/zipalign" -p -f 4 "$W/unsigned.apk" "$W/aligned.apk"
@@ -99,7 +102,8 @@ jobs:
             --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
             --out "YouTube_Ultra_v$NEW_VERSION.apk" "$W/aligned.apk"
           "$BT/apksigner" verify --print-certs "YouTube_Ultra_v$NEW_VERSION.apk" | head -3
-          "$BT/aapt2" dump badging "YouTube_Ultra_v$NEW_VERSION.apk" | head -1
+          "$BT/aapt2" dump badging "YouTube_Ultra_v$NEW_VERSION.apk" | head -1 | tee badging.txt
+          grep -q "versionName='20.05.46'" badging.txt
           sha256sum "YouTube_Ultra_v$NEW_VERSION.apk" | tee SHA256SUMS.txt
           ls -la *.apk
       - name: Upload to draft release
