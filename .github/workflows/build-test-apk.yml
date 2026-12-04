@@ -122,6 +122,21 @@ jobs:
             "$NEW_VERSION" "${GITHUB_SHA::7}" "$GITHUB_REF_NAME" "$KEY_KIND" "$CERT_SHA" "$NEW_CODE" > notes.txt
           gh release create "$DRAFT_TAG" --draft --title "v$NEW_VERSION (test build)" --notes-file notes.txt \
             --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" "YouTube_Ultra_v$NEW_VERSION.apk" SHA256SUMS.txt
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Smoke test, open the app on an emulator and look for a crash
+        id: smoke
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/smoke.sh "YouTube_Ultra_v${{ env.NEW_VERSION }}.apk"
 
   fast-anything:
     # fast-anything (github.com/EL4CTEO/fast-anything) profiles the app's two conversion engines on the JVM with real fixtures and ranks
@@ -157,18 +172,3 @@ jobs:
         run: |
           for w in 0 1 4; do java -Djava.library.path=$PWD/build/native/host -Dworkers=$w -cp "$FA_CP" paradox.dl.Mp3RoundTrip fa/song.pcm 48000 2 0 fa/o$w.mp3 320 t a; done
           for i in 1 2 3; do /usr/bin/time -f "Mp4Mux 4K 20 s: %e s" java -cp "$FA_CP" paradox.dl.MuxCli fa/v.webm fa/a.m4a fa/out.mp4; done
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Smoke test, open the app on an emulator and look for a crash
-        id: smoke
-        continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/smoke.sh "YouTube_Ultra_v${{ env.NEW_VERSION }}.apk"
