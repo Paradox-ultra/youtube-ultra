@@ -24,7 +24,7 @@ jobs:
           r=rs[0]; open("draft_id","w").write(str(r["id"])); open("draft_body","w").write(r["body"] or "")
           a=[x for x in r["assets"] if x["name"].endswith(".apk")][0]; open("asset","w").write(str(a["id"])+" "+a["name"])
           PY
-          read AID ANAME < asset
+          read AID ANAME < asset || true; [ -n "$AID" ]
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$AID" > "$ANAME"
           ls -la "$ANAME"; echo "APK=$ANAME" >> "$GITHUB_ENV"; echo "DRAFT_ID=$(cat draft_id)" >> "$GITHUB_ENV"
           grep -o -E "[0-9a-f]{64}" draft_body | head -1 > cert || true; echo "CERT=$(cat cert)" >> "$GITHUB_ENV"
