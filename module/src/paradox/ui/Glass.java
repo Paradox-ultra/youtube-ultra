@@ -70,24 +70,47 @@ public final class Glass {
       final Window w=a.getWindow(); final View decor=w.getDecorView();
       final int pivotId=id(a,"pivot_bar"), paneId=id(a,"pane_fragment_container"), barId=id(a,"bottom_bar_container");
       if (pivotId==0) return;
-      hooked.put(a,true);
+      hooked.put(a,true); tabsDot=true;
       try { w.setNavigationBarColor(Color.BLACK); w.setStatusBarColor(Color.BLACK); } catch (Throwable ignored){}
-      tabsDot=true;
       final boolean doCards=flag(a,KEY_CARDS,true);
-      final ArrayList<ViewGroup> lists=new ArrayList<>();
-      final long[] lastScan={0};
-      decor.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){ public boolean onPreDraw(){
+      final View[] pivotRef=new View[1], barRef=new View[1];
+      final android.os.Handler hd=new android.os.Handler(android.os.Looper.getMainLooper());
+      final boolean[] pending={false}; final long[] last={0};
+      // Structural work: only after YouTube changed the layout, at most every 350 ms, never during a frame.
+      final Runnable scan=new Runnable(){ public void run(){ pending[0]=false; last[0]=android.os.SystemClock.uptimeMillis();
         try {
-          long now=android.os.SystemClock.uptimeMillis();
-          if (now-lastScan[0]>400){ lastScan[0]=now;
-            View pivot=decor.findViewById(pivotId); if (pivot!=null) nav(a,pivot,barId);
-            View pane= paneId!=0? decor.findViewById(paneId): null;
-            if (pane!=null){ tabStrips(a,pane); View tb=toolbar(decor,0); if (tb!=null) topButtons(a,tb); inlinePlayer(a,decor); underlay(a,pane, barId!=0? decor.findViewById(barId): null); }
-            if (doCards){ lists.clear(); if (pane!=null) findLists(pane,lists,0); } }
-          if (doCards) for (int i=0;i<lists.size();i++) styleList(a,lists.get(i));
-        } catch (Throwable t){ Log.w(TAG,"frame",t); }
-        return true; } });
+          View pivot=decor.findViewById(pivotId); pivotRef[0]=pivot; if (pivot!=null){ nav(a,pivot,barId); barRef[0]=(View)pivot.getParent(); }
+          View pane= paneId!=0? decor.findViewById(paneId): null;
+          if (pane!=null){ tabStrips(a,pane); View tb=toolbar(decor,0); if (tb!=null) topButtons(a,tb); inlinePlayer(a,decor);
+            if (doCards){ ArrayList<ViewGroup> lists=new ArrayList<>(); findLists(pane,lists,0); for (ViewGroup rv: lists) watchList(a,rv); } }
+        } catch (Throwable t){ Log.w(TAG,"scan",t); } } };
+      decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+        if (pending[0]) return; pending[0]=true; long wait=Math.max(0, 350-(android.os.SystemClock.uptimeMillis()-last[0])); hd.postDelayed(scan, wait); });
+      // Per frame: two field reads. YouTube repaints the bar's container black (and resets the bar's background) whenever it
+      // slides the bar back in; undo it before that frame is drawn, so the strip never shows.
+      decor.getViewTreeObserver().addOnPreDrawListener(() -> {
+        View bar=barRef[0]; if (bar!=null && bar.getBackground()!=null) bar.setBackground(null);
+        View pv=pivotRef[0]; if (pv!=null && !(pv.getBackground() instanceof Bar)) pv.setBackground(new Bar(dp(a,14)));
+        return true; });
+      hd.post(scan);
     } catch (Throwable t){ Log.w(TAG,"hook",t); }
+  }
+
+  /** A feed list: every item is styled once when it is laid out (and again only if its size changes): no per-frame work. */
+  static final WeakHashMap<View,Boolean> watched=new WeakHashMap<>();
+  static void watchList(final Context c, final ViewGroup rv){
+    if (watched.containsKey(rv)) return; watched.put(rv,true);
+    final View.OnLayoutChangeListener item=(v,l,t,r,b,ol,ot,or,ob) -> { if (r-l!=or-ol || b-t!=ob-ot) decide(c,rv,v); };
+    rv.setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener(){
+      public void onChildViewAdded(View p, View ch){ if (!watched.containsKey(ch)){ watched.put(ch,true); ch.addOnLayoutChangeListener(item); } decide(c,rv,ch); }
+      public void onChildViewRemoved(View p, View ch){} });
+    for (int i=0;i<rv.getChildCount();i++){ View ch=rv.getChildAt(i); if (!watched.containsKey(ch)){ watched.put(ch,true); ch.addOnLayoutChangeListener(item); } decide(c,rv,ch); }
+  }
+  static void decide(Context c, ViewGroup rv, View ch){
+    int W=rv.getWidth(), w=ch.getWidth(), h=ch.getHeight(); if (W<=0 || w<=0) return;
+    boolean want= w>=W*0.97f && h>=w*0.72f && h<=w*1.05f; // a full-width video: 16:9 thumbnail on top, title row under it
+    boolean has=cards.containsKey(ch);
+    if (want && !has) card(c,ch); else if (!want && has) uncard(ch);
   }
 
   static boolean isDark(Context c){ try { return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES; } catch (Throwable t){ return true; } }
@@ -221,12 +244,13 @@ public final class Glass {
     return true;
   }
   /** Removes the grey line under YouTube's tab strips (DefaultTabsBar's divider paint "o", and the separator view). */
+  static java.lang.reflect.Field divField;
   static void tabStrips(Activity a, View root){
     int sep=id(a,"tabs_bar_bottom_separator");
     ArrayList<View> out=new ArrayList<>(); collect(root,out,0);
     for (View v: out){
       if (v.getId()==sep && sep!=0){ if (v.getVisibility()!=View.INVISIBLE) v.setVisibility(View.INVISIBLE); continue; }
-      try { java.lang.reflect.Field f=v.getClass().getDeclaredField("o"); f.setAccessible(true); Object o=f.get(v);
+      try { if (divField==null){ divField=v.getClass().getDeclaredField("o"); divField.setAccessible(true); } Object o=divField.get(v);
         if (o instanceof Paint && ((Paint)o).getAlpha()!=0){ ((Paint)o).setAlpha(0); v.invalidate(); } } catch (Throwable ignored){}
     }
   }
@@ -272,36 +296,19 @@ public final class Glass {
     if (v instanceof ViewGroup){ ViewGroup g=(ViewGroup)v; for (int i=0;i<g.getChildCount();i++) findLists(g.getChildAt(i),out,depth+1); }
   }
 
-  static final WeakHashMap<View,Boolean> padded=new WeakHashMap<>();
-  static void styleList(Context c, ViewGroup rv){
-    int W=rv.getWidth(); if (W<=0 || !rv.isShown()) return;
-    View pane=(View)rv.getParent(); int screenW=c.getResources().getDisplayMetrics().widthPixels;
-    if (!padded.containsKey(rv) && W>=screenW*0.95f && rv.getPaddingLeft()==0 && rv.getPaddingRight()==0 && rv.canScrollVertically(1)|rv.canScrollVertically(-1)){
-      padded.put(rv,true); int m=dp(c,14); rv.setPadding(m,rv.getPaddingTop(),m,rv.getPaddingBottom()+dp(c,96)); try { rv.getClass().getMethod("setClipToPadding",boolean.class).invoke(rv,false); } catch (Throwable ignored){ ((ViewGroup)rv).setClipToPadding(false); } }
-    int inner=W-rv.getPaddingLeft()-rv.getPaddingRight();
-    for (int i=0;i<rv.getChildCount();i++){ View ch=rv.getChildAt(i); int w=ch.getWidth(), h=ch.getHeight();
-      boolean want= w>=inner*0.97f && h>=w*0.72f && h<=w*1.05f; // a full-width video: 16:9 thumbnail on top, title row under it
-      boolean has=cards.containsKey(ch);
-      if (want && !has) card(c,ch); else if (!want && has) uncard(ch); }
-  }
-
-  /** Rounds the thumbnail of a video item: the item is clipped to a rounded rect (top corners) and the thumbnail's bottom
-   *  corners are rounded by painting the page colour (black) into them. The title row is never touched. */
-  static final class Corners extends Drawable {
-    final float r; final Paint black=new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.Path p=new android.graphics.Path();
-    Corners(float r){ this.r=r; black.setColor(Color.BLACK); }
+  /** Insets the full-bleed thumbnail by 14 dp and rounds it (18 dp) by painting the page black around it; the title row
+   *  under it is untouched. Drawn as the item's foreground: no layout change, nothing re-measured. */
+  static final class Inset extends Drawable {
+    final float ix, r; final Paint black=new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.Path p=new android.graphics.Path(); final RectF in=new RectF(); float lw=-1;
+    Inset(float ix, float r){ this.ix=ix; this.r=r; black.setColor(Color.BLACK); }
     public void draw(Canvas c){ android.graphics.Rect b=getBounds(); float w=b.width(), th=w*9f/16f; if (w<=0) return;
-      p.reset(); p.moveTo(0,th-r); p.lineTo(0,th); p.lineTo(r,th); p.quadTo(0,th,0,th-r); p.close();
-      p.moveTo(w,th-r); p.lineTo(w,th); p.lineTo(w-r,th); p.quadTo(w,th,w,th-r); p.close(); c.drawPath(p,black); }
+      if (w!=lw){ lw=w; p.reset(); p.setFillType(android.graphics.Path.FillType.EVEN_ODD); p.addRect(0,0,w,th,android.graphics.Path.Direction.CW);
+        in.set(ix,0,w-ix,th); p.addRoundRect(in,r,r,android.graphics.Path.Direction.CW); }
+      c.drawPath(p,black); }
     public void setAlpha(int x){} public void setColorFilter(ColorFilter f){} public int getOpacity(){ return PixelFormat.TRANSLUCENT; }
   }
-  static void card(Context c, View v){
-    final float r=dp(c,18);
-    cards.put(v,new Object[]{ v.getForeground(), v.getOutlineProvider(), v.getClipToOutline() });
-    v.setOutlineProvider(new ViewOutlineProvider(){ public void getOutline(View x, Outline o){ o.setRoundRect(0,0,x.getWidth(),x.getHeight()+Math.round(r),r); } });
-    v.setClipToOutline(true); v.setForeground(new Corners(r));
-  }
-  static void uncard(View v){ Object[] o=cards.remove(v); if (o==null) return; v.setForeground((Drawable)o[0]); v.setOutlineProvider((ViewOutlineProvider)o[1]); v.setClipToOutline((Boolean)o[2]); }
+  static void card(Context c, View v){ cards.put(v,new Object[]{ v.getForeground() }); v.setForeground(new Inset(dp(c,14),dp(c,18))); }
+  static void uncard(View v){ Object[] o=cards.remove(v); if (o==null) return; v.setForeground((Drawable)o[0]); }
 
   /** The inline (autoplay) player in feeds gets the same rounded corners as the thumbnails. */
   static void inlinePlayer(Activity a, View root){
@@ -310,20 +317,10 @@ public final class Glass {
     ip.setOutlineProvider(new ViewOutlineProvider(){ public void getOutline(View x, Outline o){ ViewGroup g=(ViewGroup)x; View k=null;
       for (int i=0;i<g.getChildCount();i++){ View ch=g.getChildAt(i); if (ch.getVisibility()==View.VISIBLE && ch.getWidth()>0 && ch.getWidth()<x.getWidth()+2){ k=ch; break; } }
       if (k==null){ o.setRect(0,0,x.getWidth(),x.getHeight()); return; }
-      int l=(int)(k.getLeft()+k.getTranslationX()), t=(int)(k.getTop()+k.getTranslationY()); o.setRoundRect(l,t,l+k.getWidth(),t+k.getHeight(),r); } });
+      int l=(int)(k.getLeft()+k.getTranslationX()), t=(int)(k.getTop()+k.getTranslationY()), in=Math.round(14*x.getResources().getDisplayMetrics().density);
+      if (k.getWidth()>=x.getWidth()*0.9f) o.setRoundRect(l+in,t,l+k.getWidth()-in,t+k.getHeight(),r); else o.setRoundRect(l,t,l+k.getWidth(),t+k.getHeight(),r); } });
     ip.setClipToOutline(true);
   }
 
-  /** YouTube keeps a strip for the old bottom bar: the views above the feed get a bottom margin / padding. Remove it so
-   *  the feed runs under the floating bar (the list gets that space back as bottom padding, so nothing is hidden). */
-  static void underlay(Activity a, View pane, View barContainer){
-    if (pane==null || barContainer==null) return; int min=dp(a,40);
-    View v=pane; int root=id(a,"accessibility_layer_container");
-    for (int depth=0; depth<8 && v!=null && v.getId()!=root; depth++){
-      ViewGroup.LayoutParams lp=v.getLayoutParams();
-      if (lp instanceof ViewGroup.MarginLayoutParams && ((ViewGroup.MarginLayoutParams)lp).bottomMargin>=min){ ((ViewGroup.MarginLayoutParams)lp).bottomMargin=0; v.setLayoutParams(lp); }
-      if (!(v.getParent() instanceof View)) break; View p=(View)v.getParent();
-      if (p.getId()!=root && p.getPaddingBottom()>=min) p.setPadding(p.getPaddingLeft(),p.getPaddingTop(),p.getPaddingRight(),0);
-      v=p; }
-  }
+
 }
