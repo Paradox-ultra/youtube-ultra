@@ -22,7 +22,7 @@ env:
   BASE_TAG: v10.22
   BASE_APK: YouTube_Ultra_v10.22.apk
   NEW_VERSION: "10.23"
-  NEW_CODE: "1552692702"
+  NEW_CODE: "1552692703"
   DRAFT_TAG: v10.23-test
 jobs:
   build:
@@ -102,6 +102,7 @@ jobs:
           python3 patches/v1023_black.py "$W/app"
           java -jar .deps/baksmali.jar d "$W/app/classes12.dex" -o "$W/smali12" --debug-info false
           python3 patches/v1022_smali.py "$W/smali12"
+          python3 patches/v1023_smali.py "$W/smali12"
           java -jar .deps/smali.jar a -a 26 "$W/smali12" -o "$W/app/classes12.dex"
           grep -n "ytultra_settings_key" "$W/app/res/xml/settings_fragment_cairo.xml"
           # only the versionCode changes. versionName MUST stay the stock YouTube version (20.05.46): YouTube sends it to its servers as
