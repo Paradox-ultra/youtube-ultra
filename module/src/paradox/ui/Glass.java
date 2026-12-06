@@ -81,7 +81,7 @@ public final class Glass {
         try {
           View pivot=decor.findViewById(pivotId); pivotRef[0]=pivot; if (pivot!=null){ nav(a,pivot,barId); barRef[0]=(View)pivot.getParent(); }
           View pane= paneId!=0? decor.findViewById(paneId): null;
-          if (pane!=null){ tabStrips(a,pane); View tb=toolbar(decor,0); if (tb!=null) topButtons(a,tb); inlinePlayer(a,decor);
+          if (pane!=null){ tabStrips(a,pane); inlinePlayer(a,decor); // (no circles behind YouTube's top-bar buttons: their icons are not centred in the view)
             if (doCards){ ArrayList<ViewGroup> lists=new ArrayList<>(); findLists(pane,lists,0); for (ViewGroup rv: lists) watchList(a,rv); } }
         } catch (Throwable t){ Log.w(TAG,"scan",t); } } };
       decor.getViewTreeObserver().addOnGlobalLayoutListener(() -> {

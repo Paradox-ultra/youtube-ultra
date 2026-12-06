@@ -22,7 +22,7 @@ env:
   BASE_TAG: v10.22
   BASE_APK: YouTube_Ultra_v10.22.apk
   NEW_VERSION: "10.23"
-  NEW_CODE: "1552692703"
+  NEW_CODE: "1552692704"
   DRAFT_TAG: v10.23-test
 jobs:
   build:
