@@ -243,11 +243,11 @@ public final class UpdateCheck {
 
     private static boolean build(final Activity a, final SharedPreferences p, final Found f) {
         final boolean night = ChannelBanner.isDark(a);
-        final int card = night ? 0xFF111113 : 0xFFFFFFFF;
+        final int card = night ? 0xFF000000 : 0xFFFFFFFF;
         final int border = night ? 0xFF2A2A2F : 0xFFE4E4E8;
         final int primary = night ? 0xFFF4F4F6 : 0xFF0B0B0D;
         final int secondary = night ? 0xFFA3A3AB : 0xFF5A5A63;
-        final int onPrimary = night ? 0xFF0B0B0D : 0xFFFFFFFF;
+        final int onPrimary = night ? 0xFF000000 : 0xFFFFFFFF;
         final int outline = night ? 0xFF3A3A41 : 0xFFD2D2D8;
         final int rippleOnFill = night ? 0x33000000 : 0x33FFFFFF;
         final int rippleOnCard = night ? 0x22FFFFFF : 0x14000000;
