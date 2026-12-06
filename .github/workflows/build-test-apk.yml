@@ -22,7 +22,7 @@ env:
   BASE_TAG: v10.22
   BASE_APK: YouTube_Ultra_v10.22.apk
   NEW_VERSION: "10.23"
-  NEW_CODE: "1552692701"
+  NEW_CODE: "1552692702"
   DRAFT_TAG: v10.23-test
 jobs:
   build:
@@ -99,7 +99,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a; do cp build/native/$abi/libparadoxmp3.so "$W/app/lib/$abi/"; done
           python3 patches/v1022_resources.py "$W/app"
           python3 patches/v1023_resources.py "$W/app"
-          pip install --quiet skia-python
+          sudo apt-get install -y -qq libegl1 libgl1 libfontconfig1 > /dev/null; pip install --quiet skia-python
           python3 patches/v1023_icons.py "$W/app"
           java -jar .deps/baksmali.jar d "$W/app/classes12.dex" -o "$W/smali12" --debug-info false
           python3 patches/v1022_smali.py "$W/smali12"
