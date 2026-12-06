@@ -27,6 +27,7 @@ import android.view.ViewOutlineProvider;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import java.util.ArrayList;
 import java.util.WeakHashMap;
 
@@ -36,7 +37,7 @@ import java.util.WeakHashMap;
  *  missing. Settings -> YouTube Ultra -> Design turns each part off. Never throws. */
 public final class Glass {
   static final String TAG="YTUltraGlass", PREFS="revanced";
-  public static final String KEY_ON="ytultra_glass_ui", KEY_CARDS="ytultra_glass_cards", KEY_MIGRATED="ytultra_glass_amoled_v1";
+  public static final String KEY_ON="ytultra_glass_ui", KEY_CARDS="ytultra_glass_cards", KEY_CHANNEL="ytultra_glass_channel", KEY_MIGRATED="ytultra_glass_amoled_v1";
   static boolean callbacks;
   static final WeakHashMap<Activity,Boolean> hooked=new WeakHashMap<>();
   static final WeakHashMap<View,Object[]> cards=new WeakHashMap<>(); // view -> {old foreground, old background, old outline provider, old clip}
@@ -81,7 +82,7 @@ public final class Glass {
           if (now-lastScan[0]>400){ lastScan[0]=now;
             View pivot=decor.findViewById(pivotId); if (pivot!=null) nav(a,pivot,barId);
             View pane= paneId!=0? decor.findViewById(paneId): null;
-            if (pane!=null){ tabStrips(a,pane); View tb=toolbar(decor,0); if (tb!=null) topButtons(a,tb); }
+            if (pane!=null){ tabStrips(a,pane); View tb=toolbar(decor,0); if (tb!=null) topButtons(a,tb); inlinePlayer(a,decor); underlay(a,pane, barId!=0? decor.findViewById(barId): null); }
             if (doCards){ lists.clear(); if (pane!=null) findLists(pane,lists,0); } }
           if (doCards) for (int i=0;i<lists.size();i++) styleList(a,lists.get(i));
         } catch (Throwable t){ Log.w(TAG,"frame",t); }
@@ -113,7 +114,7 @@ public final class Glass {
     View bar=(View)pivot.getParent();
     if (bar!=null && bar.getId()==barId && bar.getBackground()!=null) bar.setBackground(null); // the bar floats: content shows around it
     ViewGroup tabs=tabRow(pivot);
-    if (tabs!=null) for (int i=0;i<tabs.getChildCount();i++) tab(a,tabs,tabs.getChildAt(i),i);
+    if (tabs!=null){ lastRow=new java.lang.ref.WeakReference<>(tabs); for (int i=0;i<tabs.getChildCount();i++) tab(a,tabs,tabs.getChildAt(i),i); }
   }
 
   /** The LinearLayout with one child per tab (PivotBar is a HorizontalScrollView around it). */
@@ -156,33 +157,59 @@ public final class Glass {
     Integer i=tapped.get(row); return indexOf(row,t)==(i==null? 0: i);
   }
 
-  /** Thin line icon (24-unit grid) centred in the tab, with the current-tab dot under it. */
+  /** Lucide line icon (vector resource ytultra_nav_*) centred in the tab, with the current-tab dot under it. */
   static final class Icon extends Drawable {
     static final int HOME=0, BOLT=1, PLUS=2, SCREEN=3, PERSON=4, BELL=5;
-    final ViewGroup row; final View host; int kind; final float dp;
-    final Paint line=new Paint(Paint.ANTI_ALIAS_FLAG), dot=new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.Path p=new android.graphics.Path();
-    Icon(ViewGroup row, View host, int kind, float dp){ this.row=row; this.host=host; this.kind=kind; this.dp=dp;
-      line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); line.setStrokeJoin(Paint.Join.ROUND); dot.setColor(ICON_ON); }
+    static final String[] RES={"ytultra_nav_home","ytultra_nav_shorts","ytultra_nav_create","ytultra_nav_subscriptions","ytultra_nav_you","ytultra_nav_notifications"};
+    final ViewGroup row; final View host; int kind; final float dp; final Drawable[] icons=new Drawable[RES.length]; final Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG); int forced=-2;
+    Icon(ViewGroup row, View host, int kind, float dp){ this.row=row; this.host=host; this.kind=kind; this.dp=dp; dot.setColor(ICON_ON);
+      for (int i=0;i<RES.length;i++){ Drawable d=icon(host.getContext(),RES[i]); icons[i]= d==null? null: d.mutate(); } }
     public void draw(Canvas c){
-      android.graphics.Rect b=getBounds(); if (b.width()<=0) return; boolean on=active(row,host);
-      float size=23*dp, s=size/24f, x0=b.exactCenterX()-size/2, y0=b.exactCenterY()-size/2;
-      line.setColor(on? ICON_ON: ICON_OFF); line.setStrokeWidth(1.6f*dp);
-      c.save(); c.translate(x0,y0); c.scale(s,s); line.setStrokeWidth(1.45f*dp/s); path(c); c.restore();
-      if (on) c.drawCircle(b.exactCenterX(), b.exactCenterY()+size/2+6f*dp, 2.4f*dp, dot);
+      android.graphics.Rect b=getBounds(); if (b.width()<=0) return; boolean on= forced>=-1? forced==1: active(row,host);
+      Drawable d=icons[kind]; int size=Math.round(24*dp), x=Math.round(b.exactCenterX()-size/2f), y=Math.round(b.exactCenterY()-size/2f);
+      if (d!=null){ d.setTint(on? ICON_ON: ICON_OFF); d.setBounds(x,y,x+size,y+size); d.draw(c); }
+      if (on) c.drawCircle(b.exactCenterX(), y+size+6.5f*dp, 2.4f*dp, dot);
     }
-    void path(Canvas c){ p.reset();
-      switch (kind){
-        case HOME: p.moveTo(4,10.6f); p.lineTo(12,4); p.lineTo(20,10.6f); p.lineTo(20,19); p.quadTo(20,20,19,20); p.lineTo(14.5f,20); p.lineTo(14.5f,14.5f);
-          p.quadTo(14.5f,13.5f,13.5f,13.5f); p.lineTo(10.5f,13.5f); p.quadTo(9.5f,13.5f,9.5f,14.5f); p.lineTo(9.5f,20); p.lineTo(5,20); p.quadTo(4,20,4,19); p.close(); c.drawPath(p,line); break;
-        case BOLT: p.moveTo(14.2f,2.6f); p.lineTo(5.6f,13.4f); p.lineTo(11.8f,13.4f); p.lineTo(9.6f,21.4f); p.lineTo(18.6f,10.4f); p.lineTo(12.4f,10.4f); p.close(); c.drawPath(p,line); break;
-        case PLUS: c.drawLine(12,4.5f,12,19.5f,line); c.drawLine(4.5f,12,19.5f,12,line); break;
-        case SCREEN: c.drawRoundRect(new RectF(3,4.5f,21,16.5f),2.2f,2.2f,line); c.drawLine(9,20,15,20,line);
-          p.moveTo(10.3f,7.8f); p.lineTo(14.6f,10.5f); p.lineTo(10.3f,13.2f); p.close(); c.drawPath(p,line); break;
-        case BELL: p.moveTo(6,16.5f); p.lineTo(6,11); p.cubicTo(6,7.5f,8.7f,5,12,5); p.cubicTo(15.3f,5,18,7.5f,18,11); p.lineTo(18,16.5f); p.lineTo(19.5f,18); p.lineTo(4.5f,18); p.close();
-          c.drawPath(p,line); c.drawLine(12,3.3f,12,5,line); c.drawArc(new RectF(10,19,14,22),0,180,false,line); break;
-        default: c.drawCircle(12,8.3f,4.3f,line); p.moveTo(3.4f,20.6f); p.cubicTo(4.8f,16.7f,8.1f,14.6f,12,14.6f); p.cubicTo(15.9f,14.6f,19.2f,16.7f,20.6f,20.6f); c.drawPath(p,line);
-      } }
     public void setAlpha(int x){} public void setColorFilter(ColorFilter f){} public int getOpacity(){ return PixelFormat.TRANSLUCENT; }
+  }
+  public static Drawable icon(Context c, String name){ try { int r=c.getResources().getIdentifier(name,"drawable",c.getPackageName()); return r==0? null: c.getDrawable(r); } catch (Throwable t){ return null; } }
+
+  // ---------------------------------------------------------------- the same floating bar for our own screens (channel page)
+  static java.lang.ref.WeakReference<ViewGroup> lastRow;
+  public static View floatingBar(final Activity a, int active){
+    final int screenW=Math.min(a.getResources().getDisplayMetrics().widthPixels, a.getResources().getDisplayMetrics().heightPixels);
+    final LinearLayout bar=new LinearLayout(a); bar.setOrientation(LinearLayout.HORIZONTAL); bar.setBackground(new Bar(dp(a,14))); bar.setElevation(dp(a,6));
+    bar.setOutlineProvider(ViewOutlineProvider.BACKGROUND); bar.setClipToOutline(true);
+    ViewGroup yt= lastRow==null? null: lastRow.get(); int n= yt!=null? yt.getChildCount(): 5;
+    for (int i=0;i<n;i++){ final int k=i; FrameLayout t=new FrameLayout(a);
+      int kind= yt!=null && i<yt.getChildCount()? kind(yt.getChildAt(i),i,n): new int[]{Icon.HOME,Icon.BOLT,Icon.PLUS,Icon.SCREEN,Icon.PERSON}[Math.min(i,4)];
+      Icon ic=new Icon(bar,t,kind,a.getResources().getDisplayMetrics().density); ic.forced= i==active? 1: 0; t.getOverlay().add(ic); final Icon f=ic;
+      t.addOnLayoutChangeListener((v,l,tp,r,b,ol,ot,or,ob) -> f.setBounds(0,0,r-l,b-tp));
+      t.setOnClickListener(v -> { a.finish(); a.overridePendingTransition(0,0); ViewGroup row= lastRow==null? null: lastRow.get();
+        if (row!=null && k<row.getChildCount()){ final View tab=row.getChildAt(k); tab.postDelayed(tab::performClick, 60); } });
+      bar.addView(t,new LinearLayout.LayoutParams(0,-1,1)); }
+    return bar; }
+  public static FrameLayout.LayoutParams floatingBarParams(Activity a){
+    int screenW=Math.min(a.getResources().getDisplayMetrics().widthPixels, a.getResources().getDisplayMetrics().heightPixels);
+    FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(Math.round(screenW*0.65f), Math.round(screenW*0.148f), Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+    int nav=0; try { int r=a.getResources().getIdentifier("navigation_bar_height","dimen","android"); if (r>0) nav=a.getResources().getDimensionPixelSize(r); } catch (Throwable ignored){}
+    lp.bottomMargin=dp(a,10)+nav; return lp; }
+
+  // ---------------------------------------------------------------- channel pages open our own Glass channel screen
+  public static volatile String skipChannel; static long lastChannel;
+  /** From Hooks.onBrowse (PaneDescriptor.j): a channel browse id (UC...) opens paradox.ui.ChannelActivity. */
+  public static void onBrowse(String browseId){
+    try {
+      if (browseId==null || !browseId.startsWith("UC") || browseId.length()!=24) return;
+      if (browseId.equals(skipChannel)){ skipChannel=null; return; }
+      final Activity act=(Activity)Class.forName("app.morphe.extension.shared.utils.Utils").getMethod("getActivity").invoke(null);
+      if (act==null || !flag(act,KEY_CHANNEL,true)) return;
+      long now=android.os.SystemClock.uptimeMillis(); if (now-lastChannel<1200) return; lastChannel=now;
+      final String id=browseId;
+      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+        try { if (!act.isFinishing()) act.onBackPressed(); } catch (Throwable t){ Log.w(TAG,"back",t); }
+        ChannelActivity.open(act, id); }, 350);
+    } catch (Throwable t){ Log.w(TAG,"onBrowse",t); }
   }
 
   // ---------------------------------------------------------------- channel / library tab strips: small dot instead of the underline
@@ -245,27 +272,58 @@ public final class Glass {
     if (v instanceof ViewGroup){ ViewGroup g=(ViewGroup)v; for (int i=0;i<g.getChildCount();i++) findLists(g.getChildAt(i),out,depth+1); }
   }
 
+  static final WeakHashMap<View,Boolean> padded=new WeakHashMap<>();
   static void styleList(Context c, ViewGroup rv){
     int W=rv.getWidth(); if (W<=0 || !rv.isShown()) return;
+    View pane=(View)rv.getParent(); int screenW=c.getResources().getDisplayMetrics().widthPixels;
+    if (!padded.containsKey(rv) && W>=screenW*0.95f && rv.getPaddingLeft()==0 && rv.getPaddingRight()==0 && rv.canScrollVertically(1)|rv.canScrollVertically(-1)){
+      padded.put(rv,true); int m=dp(c,14); rv.setPadding(m,rv.getPaddingTop(),m,rv.getPaddingBottom()+dp(c,96)); try { rv.getClass().getMethod("setClipToPadding",boolean.class).invoke(rv,false); } catch (Throwable ignored){ ((ViewGroup)rv).setClipToPadding(false); } }
+    int inner=W-rv.getPaddingLeft()-rv.getPaddingRight();
     for (int i=0;i<rv.getChildCount();i++){ View ch=rv.getChildAt(i); int w=ch.getWidth(), h=ch.getHeight();
-      boolean want= w>=W*0.97f && h>=w*0.72f && h<=w*1.0f; // a full-width video: 16:9 thumbnail on top, title row under it
+      boolean want= w>=inner*0.97f && h>=w*0.72f && h<=w*1.05f; // a full-width video: 16:9 thumbnail on top, title row under it
       boolean has=cards.containsKey(ch);
       if (want && !has) card(c,ch); else if (!want && has) uncard(ch); }
   }
 
-  /** Insets the full-bleed thumbnail by 14 dp and rounds its corners (16 dp) by painting the page black around it. */
-  static final class Inset extends Drawable {
-    final float ix, r; final Paint black=new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.Path p=new android.graphics.Path();
-    Inset(float ix, float r){ this.ix=ix; this.r=r; black.setColor(Color.BLACK); }
+  /** Rounds the thumbnail of a video item: the item is clipped to a rounded rect (top corners) and the thumbnail's bottom
+   *  corners are rounded by painting the page colour (black) into them. The title row is never touched. */
+  static final class Corners extends Drawable {
+    final float r; final Paint black=new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.Path p=new android.graphics.Path();
+    Corners(float r){ this.r=r; black.setColor(Color.BLACK); }
     public void draw(Canvas c){ android.graphics.Rect b=getBounds(); float w=b.width(), th=w*9f/16f; if (w<=0) return;
-      p.reset(); p.setFillType(android.graphics.Path.FillType.EVEN_ODD);
-      p.addRect(0,0,w,th,android.graphics.Path.Direction.CW); p.addRoundRect(new RectF(ix,0,w-ix,th),r,r,android.graphics.Path.Direction.CW);
-      c.drawPath(p,black); }
+      p.reset(); p.moveTo(0,th-r); p.lineTo(0,th); p.lineTo(r,th); p.quadTo(0,th,0,th-r); p.close();
+      p.moveTo(w,th-r); p.lineTo(w,th); p.lineTo(w-r,th); p.quadTo(w,th,w,th-r); p.close(); c.drawPath(p,black); }
     public void setAlpha(int x){} public void setColorFilter(ColorFilter f){} public int getOpacity(){ return PixelFormat.TRANSLUCENT; }
   }
   static void card(Context c, View v){
-    cards.put(v,new Object[]{ v.getForeground() });
-    v.setForeground(new Inset(dp(c,14),dp(c,16)));
+    final float r=dp(c,18);
+    cards.put(v,new Object[]{ v.getForeground(), v.getOutlineProvider(), v.getClipToOutline() });
+    v.setOutlineProvider(new ViewOutlineProvider(){ public void getOutline(View x, Outline o){ o.setRoundRect(0,0,x.getWidth(),x.getHeight()+Math.round(r),r); } });
+    v.setClipToOutline(true); v.setForeground(new Corners(r));
   }
-  static void uncard(View v){ Object[] o=cards.remove(v); if (o==null) return; v.setForeground((Drawable)o[0]); }
+  static void uncard(View v){ Object[] o=cards.remove(v); if (o==null) return; v.setForeground((Drawable)o[0]); v.setOutlineProvider((ViewOutlineProvider)o[1]); v.setClipToOutline((Boolean)o[2]); }
+
+  /** The inline (autoplay) player in feeds gets the same rounded corners as the thumbnails. */
+  static void inlinePlayer(Activity a, View root){
+    int id=id(a,"inline_player_container"); final View ip= id!=0? root.findViewById(id): null; if (!(ip instanceof ViewGroup) || roundDone.containsKey(ip)) return;
+    roundDone.put(ip,true); final float r=dp(a,18);
+    ip.setOutlineProvider(new ViewOutlineProvider(){ public void getOutline(View x, Outline o){ ViewGroup g=(ViewGroup)x; View k=null;
+      for (int i=0;i<g.getChildCount();i++){ View ch=g.getChildAt(i); if (ch.getVisibility()==View.VISIBLE && ch.getWidth()>0 && ch.getWidth()<x.getWidth()+2){ k=ch; break; } }
+      if (k==null){ o.setRect(0,0,x.getWidth(),x.getHeight()); return; }
+      int l=(int)(k.getLeft()+k.getTranslationX()), t=(int)(k.getTop()+k.getTranslationY()); o.setRoundRect(l,t,l+k.getWidth(),t+k.getHeight(),r); } });
+    ip.setClipToOutline(true);
+  }
+
+  /** YouTube keeps a strip for the old bottom bar: the views above the feed get a bottom margin / padding. Remove it so
+   *  the feed runs under the floating bar (the list gets that space back as bottom padding, so nothing is hidden). */
+  static void underlay(Activity a, View pane, View barContainer){
+    if (pane==null || barContainer==null) return; int min=dp(a,40);
+    View v=pane; int root=id(a,"accessibility_layer_container");
+    for (int depth=0; depth<8 && v!=null && v.getId()!=root; depth++){
+      ViewGroup.LayoutParams lp=v.getLayoutParams();
+      if (lp instanceof ViewGroup.MarginLayoutParams && ((ViewGroup.MarginLayoutParams)lp).bottomMargin>=min){ ((ViewGroup.MarginLayoutParams)lp).bottomMargin=0; v.setLayoutParams(lp); }
+      if (!(v.getParent() instanceof View)) break; View p=(View)v.getParent();
+      if (p.getId()!=root && p.getPaddingBottom()>=min) p.setPadding(p.getPaddingLeft(),p.getPaddingTop(),p.getPaddingRight(),0);
+      v=p; }
+  }
 }

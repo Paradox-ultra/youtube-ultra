@@ -47,6 +47,7 @@ echo "== 4/5 resources, manifest, assets"
 python3 "$ROOT/patches/apply_resources.py" "$W/app" --version-code "$VERSION_CODE"
 python3 "$ROOT/patches/v1022_resources.py" "$W/app"
 python3 "$ROOT/patches/v1023_resources.py" "$W/app"
+python3 "$ROOT/patches/v1023_icons.py" "$W/app"
 rm -rf "$W/app/lib/x86" "$W/app/lib/x86_64"            # arm64-v8a + armeabi-v7a only
 for abi in arm64-v8a armeabi-v7a; do cp "$ROOT/build/native/$abi/libparadoxmp3.so" "$W/app/lib/$abi/"; done
 mkdir -p "$W/app/assets"

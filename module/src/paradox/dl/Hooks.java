@@ -5,6 +5,7 @@ public final class Hooks {
   static long last;
   /** PaneDescriptor.j(endpoint): legacy browse route (FEdownloads) opens our Downloads activity. */
   public static void onBrowse(String browseId){
+    paradox.ui.Glass.onBrowse(browseId); // v10.23: channel pages open the Glass channel screen
     try { if (!"FEdownloads".equals(browseId)) return; long now=SystemClock.uptimeMillis(); if (now-last<2000) return; last=now;
       final Activity act=(Activity)Class.forName("app.morphe.extension.shared.utils.Utils").getMethod("getActivity").invoke(null);
       if (act==null) return;
