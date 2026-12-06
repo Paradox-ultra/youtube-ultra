@@ -50,5 +50,18 @@ mf = d/"AndroidManifest.xml"; m = mf.read_text(encoding="utf-8")
 if "paradox.ui.ChannelActivity" not in m:
     m = m.replace("</application>", '        <activity android:exported="false" android:label="Channel" android:name="paradox.ui.ChannelActivity" android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"/>\n    </application>', 1)
     mf.write_text(m, encoding="utf-8")
+# App icon (v10.23): the Paradox play-button artwork as an adaptive icon (black background, artwork inside the safe zone),
+# used by the app and by every launcher alias (Morphe's icon choices), so the same icon shows whichever alias is active.
+L = here/"res/launcher"
+for dn in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+    md = d/"res"/f"mipmap-{dn}"; md.mkdir(exist_ok=True)
+    shutil.copy(L/f"fg_{dn}.png", md/"ytultra_launcher_fg.png"); shutil.copy(L/f"legacy_{dn}.png", md/"ytultra_launcher_legacy.png")
+(d/"res/mipmap-anydpi").mkdir(exist_ok=True)
+(d/"res/mipmap-anydpi/ytultra_launcher.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <background android:drawable="@color/yt_black_pure" />\n    <foreground android:drawable="@mipmap/ytultra_launcher_fg" />\n'
+    '    <monochrome android:drawable="@mipmap/ytultra_launcher_fg" />\n</adaptive-icon>\n', encoding="utf-8")
+m = mf.read_text(encoding="utf-8")
+m = re.sub(r'android:(icon|roundIcon)="@mipmap/(ic_launcher[a-z_]*|morphe_launcher[a-z_0-9]*)"', r'android:\1="@mipmap/ytultra_launcher"', m)
+mf.write_text(m, encoding="utf-8")
 assert 'ytultra_glass_ui' in (d/"res/xml/ytultra_prefs.xml").read_text(encoding="utf-8")
 print(f"v10.23 resources: Design settings, AMOLED colours ({n}), no-blue palette, {nd} rounder surfaces, channel screen")
