@@ -11,6 +11,7 @@ public final class Microg {
     CrashLog.install(a); // v10.22: keep the reason of a crash, hand it over on the next start
     if (!Guard.check(a)) return; // anti-tamper: modified/re-signed copies stop here
     Ultra.init(a); // v10.13: YouTube Ultra settings + Shorts tracking (never throws)
+    paradox.ui.Glass.install(a); // v10.23: AMOLED glass design (floating pill nav bar, rounded glass cards); never throws
     try { if (a==null || offeredThisStart) return; offeredThisStart=true;
       if (installed(a)){ Log.i(TAG,"present"); paradox.banner.ChannelBanner.show(a); return; } // WhatsApp channel card (once per start, only once MicroG is set up)
       Log.i(TAG,"missing: offering bundled MicroG");

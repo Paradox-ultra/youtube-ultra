@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+  <PreferenceCategory android:title="Design"><SwitchPreference android:title="Glass design" android:summary="AMOLED black, floating glass navigation bar with a dot under the current tab. Restart the app after changing." android:key="ytultra_glass_ui" android:defaultValue="true"/>
+    <SwitchPreference android:title="Glass cards in feeds" android:summary="Rounded glass cards for videos on Home, Subscriptions, You, channel pages and search. Restart the app after changing." android:key="ytultra_glass_cards" android:defaultValue="true"/></PreferenceCategory>
   <PreferenceCategory android:title="Player"><PreferenceScreen android:icon="@drawable/revanced_preference_screen_swipe_controls_icon" android:title="Swipe gestures" android:key="revanced_preference_screen_swipe_controls">
         <app.morphe.extension.youtube.settings.preference.SwipeZonePreviewPreference android:selectable="false" android:key="revanced_swipe_vertical_zone_preview"/>
         <app.morphe.extension.shared.settings.preference.CustomDialogListPreference android:icon="@drawable/revanced_swipe_left_zone_icon" android:entries="@array/revanced_swipe_zone_action_entries" android:title="@string/revanced_swipe_left_zone_title" android:key="revanced_swipe_left_zone" android:entryValues="@array/revanced_swipe_zone_action_entry_values"/>

@@ -1,5 +1,5 @@
 name: Build test APK
-# Rebuilds the Paradox module (classes13.dex) and puts it into the released v10.21 APK
+# Rebuilds the Paradox module (classes13.dex) and puts it into the released v10.22 APK
 # (same anddea patches, smali hooks, resources and native libs), bumps the version, signs,
 # and uploads the APK to a DRAFT release (drafts are invisible to users and to the in-app
 # update check) for phone testing.
@@ -19,11 +19,11 @@ concurrency:
   group: build-test-apk
   cancel-in-progress: true
 env:
-  BASE_TAG: v10.21
-  BASE_APK: YouTube_Ultra_v10.21.apk
-  NEW_VERSION: "10.22"
-  NEW_CODE: "1552692696"
-  DRAFT_TAG: v10.22-test
+  BASE_TAG: v10.22
+  BASE_APK: YouTube_Ultra_v10.22.apk
+  NEW_VERSION: "10.23"
+  NEW_CODE: "1552692697"
+  DRAFT_TAG: v10.23-test
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -39,7 +39,7 @@ jobs:
         run: scripts/fetch-deps.sh
       - name: Module tests (JVM)
         run: bash module/test/run.sh   # no ffmpeg yet: JVM suites only
-      - name: Muxer tests, compared with v10.21's muxer
+      - name: Muxer tests, compared with v10.22's muxer
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           ffmpeg -hide_banner -h encoder=libvpx-vp9 2>/dev/null | grep -i "pixel formats" || true
@@ -98,6 +98,7 @@ jobs:
           rm -rf "$W/app/unknown/paradox"; mkdir -p "$W/app/unknown"; cp -r build/module/res/paradox "$W/app/unknown/"
           for abi in arm64-v8a armeabi-v7a; do cp build/native/$abi/libparadoxmp3.so "$W/app/lib/$abi/"; done
           python3 patches/v1022_resources.py "$W/app"
+          python3 patches/v1023_resources.py "$W/app"
           java -jar .deps/baksmali.jar d "$W/app/classes12.dex" -o "$W/smali12" --debug-info false
           python3 patches/v1022_smali.py "$W/smali12"
           java -jar .deps/smali.jar a -a 26 "$W/smali12" -o "$W/app/classes12.dex"
