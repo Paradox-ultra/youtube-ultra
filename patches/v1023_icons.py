@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """v10.23 Glass design, core icons: YouTube's own 24 dp icon set (yt_outline_* / yt_fill_* PNGs in every density, incl. the
-"cairo" set) is replaced by Lucide line icons (patches/res/lucide, ISC) as vector drawables under the same resource names,
-so every screen that uses them (nav bar, top bar, menus, player, settings) gets the same thin premium icon style.
+"cairo" set) is redrawn from Lucide line icons (patches/res/lucide, ISC): each original bitmap file is re-rendered in place, at
+its exact pixel size and format, so every screen that uses them (nav bar, top bar, menus, player, settings) gets the same thin
+premium icon style. They MUST stay bitmaps: YouTube loads many of them with BitmapFactory.decodeResource (a vector there
+returns null and crashes the app at start). Needs skia-python (pip install skia-python).
 Fill variants are replaced only for the navigation icons (their "active" look is now white + a dot); state icons like a
 filled Like keep YouTube's filled drawable. Also adds ytultra_nav_* icons for the floating bar. Idempotent."""
 import pathlib, re, sys, xml.etree.ElementTree as ET
@@ -46,21 +48,32 @@ def vector(name, color, size=24, stroke=STROKE):
             f'android:viewportWidth="24" android:viewportHeight="24">{ps}\n</vector>\n')
 
 pat = re.compile(r"^yt_(outline|fill)_(.+?)(_cairo)?_(black|white|grey600)_(\d+)$")
-files = {}
-for p in res.glob("drawable*/*"):
-    m = pat.match(p.stem)
-    if m and p.suffix in (".png", ".webp", ".xml"): files.setdefault(p.stem, []).append(p)
+import skia, io
+def render(name, color, w, h):
+    svg = (L/(name+".svg")).read_text(encoding="utf-8")
+    svg = re.sub(r'width="24"', f'width="{w}"', svg, count=1); svg = re.sub(r'height="24"', f'height="{h}"', svg, count=1)
+    svg = svg.replace('stroke="currentColor"', f'stroke="{color}"').replace('stroke-width="2"', f'stroke-width="{STROKE}"')
+    dom = skia.SVGDOM.MakeFromStream(skia.MemoryStream(svg.encode("utf-8"), True)); dom.setContainerSize(skia.Size(w, h))
+    surf = skia.Surface(w, h); c = surf.getCanvas(); c.clear(skia.ColorTRANSPARENT); dom.render(c)
+    return surf.makeImageSnapshot()
+def size_of(p):
+    img = skia.Image.MakeFromEncoded(skia.Data.MakeFromFileName(str(p))); return (img.width(), img.height()) if img else (0, 0)
 done = 0
-for stem, paths in sorted(files.items()):
-    kind, base, cairo, col, size = pat.match(stem).groups()
+for p in sorted(res.glob("drawable*/*")):
+    m = pat.match(p.stem)
+    if not m or p.suffix not in (".png", ".webp"): continue
+    kind, base, cairo, col, size = m.groups()
     if base not in mp or (kind == "fill" and base not in NAV_FILL): continue
-    color = {"black": "#FF000000", "white": "#FFFFFFFF", "grey600": "#FF757575"}[col]
-    for p in paths: p.unlink()
-    (res/"drawable"/(stem+".xml")).write_text(vector(mp[base], color, int(size)), encoding="utf-8"); done += 1
+    w, h = size_of(p)
+    if w <= 0: continue
+    color = {"black": "#000000", "white": "#FFFFFF", "grey600": "#757575"}[col]
+    img = render(mp[base], color, w, h)
+    fmt = skia.EncodedImageFormat.kWEBP if p.suffix == ".webp" else skia.EncodedImageFormat.kPNG
+    data = img.encodeToData(fmt, 100); p.write_bytes(bytes(data)); done += 1
 for nav, luc in {"home": "house", "shorts": "zap", "create": "plus", "subscriptions": "monitor-play", "you": "user", "notifications": "bell"}.items():
     (res/"drawable"/f"ytultra_nav_{nav}.xml").write_text(vector(luc, "#FFFFFFFF", 24, 1.6), encoding="utf-8")
 for nm, luc in {"back": "arrow-left", "bell": "bell", "search": "search", "share": "forward", "radio": "radio", "chevron_right": "chevron-right",
                 "chevron_down": "chevron-down", "eye": "eye", "clock": "clock", "headphones": "headphones", "list": "list-video", "verified": "badge-check"}.items():
     (res/"drawable"/f"ytultra_ic_{nm}.xml").write_text(vector(luc, "#FFFFFFFF", 24, 1.75), encoding="utf-8")
 # public.xml keeps the ids; a resource that changed from png to xml keeps its name, so nothing else to update.
-print(f"v10.23 icons: {done} YouTube icons replaced by Lucide vectors, nav icons added")
+print(f"v10.23 icons: {done} YouTube icon bitmaps redrawn from Lucide, nav icons added")
