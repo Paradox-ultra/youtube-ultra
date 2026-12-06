@@ -39,6 +39,7 @@ for diff in "$ROOT"/patches/smali/classes*.diff; do
   "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/$dex" -o "$W/app/$dex.dex"
 done
 python3 "$ROOT/patches/v1022_smali.py" "$W/smali/classes12" && "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/classes12" -o "$W/app/classes12.dex"
+python3 "$ROOT/patches/v1023_smali.py" "$W/smali/classes2" && "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/classes2" -o "$W/app/classes2.dex"
 cp "$ROOT/build/module/classes.dex" "$W/app/classes13.dex"
 mkdir -p "$W/app/unknown"; cp -r "$ROOT/build/module/res/paradox" "$W/app/unknown/"
 

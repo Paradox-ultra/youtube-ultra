@@ -70,7 +70,8 @@ public final class Glass {
       final int pivotId=id(a,"pivot_bar"), paneId=id(a,"pane_fragment_container"), barId=id(a,"bottom_bar_container");
       if (pivotId==0) return;
       hooked.put(a,true);
-      if (isDark(a)) { try { w.setNavigationBarColor(Color.BLACK); w.setStatusBarColor(Color.BLACK); } catch (Throwable ignored){} }
+      try { w.setNavigationBarColor(Color.BLACK); w.setStatusBarColor(Color.BLACK); } catch (Throwable ignored){}
+      tabsDot=true;
       final boolean doCards=flag(a,KEY_CARDS,true);
       final ArrayList<ViewGroup> lists=new ArrayList<>();
       final long[] lastScan={0};
@@ -79,7 +80,9 @@ public final class Glass {
           long now=android.os.SystemClock.uptimeMillis();
           if (now-lastScan[0]>400){ lastScan[0]=now;
             View pivot=decor.findViewById(pivotId); if (pivot!=null) nav(a,pivot,barId);
-            if (doCards && isDark(a)){ lists.clear(); View pane= paneId!=0? decor.findViewById(paneId): null; if (pane!=null) findLists(pane,lists,0); } }
+            View pane= paneId!=0? decor.findViewById(paneId): null;
+            if (pane!=null){ tabStrips(a,pane); View tb=toolbar(decor,0); if (tb!=null) topButtons(a,tb); }
+            if (doCards){ lists.clear(); if (pane!=null) findLists(pane,lists,0); } }
           if (doCards) for (int i=0;i<lists.size();i++) styleList(a,lists.get(i));
         } catch (Throwable t){ Log.w(TAG,"frame",t); }
         return true; } });
@@ -88,28 +91,29 @@ public final class Glass {
 
   static boolean isDark(Context c){ try { return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES; } catch (Throwable t){ return true; } }
 
-  // ---------------------------------------------------------------- floating glass pill navigation bar
+  // ---------------------------------------------------------------- floating navigation bar (spec measured from the concept video)
+  // Dark #201F20 rounded bar, 65 % of the screen wide, ~0.148 x screen width tall, ~14 dp corners, no border; five thin
+  // line icons (home, bolt, plus, screen-with-play, person), white when current, grey otherwise, small white dot under the current one.
+  static final int BAR=0xFF201F20, ICON_ON=0xFFFFFFFF, ICON_OFF=0xFF9E9E9E;
+  static final class Bar extends GradientDrawable { Bar(float r){ setColor(BAR); setCornerRadius(r); } }
+
   static void nav(Activity a, View pivot, int barId){
     if (!(pivot.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
-    boolean dark=isDark(a);
+    int screenW=Math.min(a.getResources().getDisplayMetrics().widthPixels, a.getResources().getDisplayMetrics().heightPixels);
+    int w=Math.round(screenW*0.65f), h=Math.round(screenW*0.148f), side=(a.getResources().getDisplayMetrics().widthPixels-w)/2;
+    ViewGroup.MarginLayoutParams lp=(ViewGroup.MarginLayoutParams)pivot.getLayoutParams();
+    if (lp.width!=ViewGroup.LayoutParams.MATCH_PARENT || lp.height!=h || lp.leftMargin!=side || lp.rightMargin!=side){
+      lp.width=ViewGroup.LayoutParams.MATCH_PARENT; lp.height=h; lp.leftMargin=side; lp.rightMargin=side; lp.setMarginStart(side); lp.setMarginEnd(side);
+      lp.bottomMargin=dp(a,10); lp.topMargin=dp(a,8); pivot.setLayoutParams(lp); }
+    if (!navDone.containsKey(pivot)){ navDone.put(pivot,true);
+      pivot.setOutlineProvider(ViewOutlineProvider.BACKGROUND); pivot.setClipToOutline(true); pivot.setElevation(dp(a,6));
+      if (pivot instanceof android.widget.HorizontalScrollView){ ((android.widget.HorizontalScrollView)pivot).setFillViewport(true); pivot.setHorizontalScrollBarEnabled(false); pivot.setOverScrollMode(View.OVER_SCROLL_NEVER); } }
+    if (!(pivot.getBackground() instanceof Bar)) pivot.setBackground(new Bar(dp(a,14))); // YouTube resets it on theme / Shorts changes
+    if (pivot.getPaddingTop()!=0 || pivot.getPaddingBottom()!=0) pivot.setPadding(pivot.getPaddingLeft(),0,pivot.getPaddingRight(),0);
+    View bar=(View)pivot.getParent();
+    if (bar!=null && bar.getId()==barId && bar.getBackground()!=null) bar.setBackground(null); // the bar floats: content shows around it
     ViewGroup tabs=tabRow(pivot);
-    if (!navDone.containsKey(pivot)){
-      navDone.put(pivot,true);
-      int screenW=a.getResources().getDisplayMetrics().widthPixels;
-      ViewGroup.MarginLayoutParams lp=(ViewGroup.MarginLayoutParams)pivot.getLayoutParams();
-      lp.width=Math.min(screenW-dp(a,56), dp(a,330)); lp.height=dp(a,54);
-      lp.bottomMargin=dp(a,12); lp.topMargin=dp(a,6);
-      if (lp instanceof FrameLayout.LayoutParams) ((FrameLayout.LayoutParams)lp).gravity=Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM;
-      pivot.setLayoutParams(lp);
-      pivot.setElevation(dp(a,10));
-      pivot.setOutlineProvider(new ViewOutlineProvider(){ public void getOutline(View v, Outline o){ o.setRoundRect(0,0,v.getWidth(),v.getHeight(),v.getHeight()/2f); } });
-      pivot.setClipToOutline(true);
-      if (pivot instanceof android.widget.HorizontalScrollView){ ((android.widget.HorizontalScrollView)pivot).setFillViewport(true); pivot.setHorizontalScrollBarEnabled(false); pivot.setOverScrollMode(View.OVER_SCROLL_NEVER); }
-    }
-    Drawable bg=pivot.getBackground(); if (!(bg instanceof GlassPill)) pivot.setBackground(new GlassPill(a,dark)); // YouTube resets it on theme changes
-    View bar= barId!=0? ((View)pivot.getParent()): null;
-    if (bar!=null && bar.getId()==barId && bar.getBackground()!=null) bar.setBackground(null); // the pill floats: feeds end above it, Shorts play behind it
-    if (tabs!=null) for (int i=0;i<tabs.getChildCount();i++) tab(a,tabs,tabs.getChildAt(i),i,dark);
+    if (tabs!=null) for (int i=0;i<tabs.getChildCount();i++) tab(a,tabs,tabs.getChildAt(i),i);
   }
 
   /** The LinearLayout with one child per tab (PivotBar is a HorizontalScrollView around it). */
@@ -120,47 +124,115 @@ public final class Glass {
   }
 
   static final WeakHashMap<ViewGroup,Integer> tapped=new WeakHashMap<>();
-  static final WeakHashMap<View,Boolean> tabDone=new WeakHashMap<>();
+  static final WeakHashMap<View,Icon> tabIcons=new WeakHashMap<>();
 
-  static void tab(Activity a, final ViewGroup row, View t, final int index, boolean dark){
-    int textId=id(a,"text");
-    View text= textId!=0? t.findViewById(textId): null;
-    if (text!=null && text.getVisibility()!=View.GONE) text.setVisibility(View.GONE); // icons only, as in the design
-    if (tabDone.containsKey(t)) return; tabDone.put(t,true);
-    t.setOnTouchListener((v,e) -> { if (e.getActionMasked()==MotionEvent.ACTION_UP && !(row.getChildCount()==5 && indexOf(row,v)==2)){ tapped.put(row,indexOf(row,v)); row.invalidate(); for (int i=0;i<row.getChildCount();i++) row.getChildAt(i).invalidate(); } return false; });
-    final Dot d=new Dot(row,t,dp(a,2.2f),dp(a,8),dark? Color.WHITE: Color.BLACK);
-    t.getOverlay().add(d); d.setBounds(0,0,t.getWidth(),t.getHeight());
-    t.addOnLayoutChangeListener((v,l,tp,r,b,ol,ot,or,ob) -> d.setBounds(0,0,r-l,b-tp));
+  static void tab(Activity a, final ViewGroup row, final View t, int index){
+    for (String n: new String[]{"text"}) { int i=id(a,n); View v= i!=0? t.findViewById(i): null; if (v!=null && v.getVisibility()!=View.GONE) v.setVisibility(View.GONE); }
+    for (String n: new String[]{"image","thumbnail_layout"}) { int i=id(a,n); View v= i!=0? t.findViewById(i): null; if (v!=null && v.getVisibility()!=View.INVISIBLE) v.setVisibility(View.INVISIBLE); }
+    Icon ic=tabIcons.get(t); int kind=kind(t,index,row.getChildCount());
+    if (ic==null){
+      ic=new Icon(row,t,kind,a.getResources().getDisplayMetrics().density); tabIcons.put(t,ic);
+      t.getOverlay().add(ic); ic.setBounds(0,0,t.getWidth(),t.getHeight()); final Icon f=ic;
+      t.addOnLayoutChangeListener((v,l,tp,r,b,ol,ot,or,ob) -> f.setBounds(0,0,r-l,b-tp));
+      t.setOnTouchListener((v,e) -> { if (e.getActionMasked()==MotionEvent.ACTION_UP && f.kind!=Icon.PLUS){ tapped.put(row,indexOf(row,v)); for (int i=0;i<row.getChildCount();i++) row.getChildAt(i).invalidate(); } return false; });
+    } else if (ic.kind!=kind){ ic.kind=kind; t.invalidate(); }
   }
-  /** Small dot under the icon of the current tab. */
-  static final class Dot extends Drawable {
-    final ViewGroup row; final View host; final float r, y; final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    Dot(ViewGroup row, View host, float r, float y, int color){ this.row=row; this.host=host; this.r=r; this.y=y; p.setColor(color); }
-    public void draw(Canvas c){ if (!active(row,host)) return; android.graphics.Rect b=getBounds(); c.drawCircle(b.exactCenterX(), b.bottom-y, r, p); }
-    public void setAlpha(int x){} public void setColorFilter(ColorFilter f){} public int getOpacity(){ return PixelFormat.TRANSLUCENT; }
+
+  /** Which icon a tab gets: from its accessibility label, else from its position in YouTube's standard five. */
+  static int kind(View t, int index, int count){
+    String d=""; try { CharSequence c=t.getContentDescription(); if (c==null && t instanceof ViewGroup) for (int i=0;i<((ViewGroup)t).getChildCount() && c==null;i++) c=((ViewGroup)t).getChildAt(i).getContentDescription(); if (c!=null) d=c.toString().toLowerCase(java.util.Locale.ROOT); } catch (Throwable ignored){}
+    if (d.contains("home")) return Icon.HOME; if (d.contains("short")) return Icon.BOLT; if (d.contains("subscri")) return Icon.SCREEN;
+    if (d.contains("notif")) return Icon.BELL; if (d.contains("create") || d.contains("upload") || d.contains("add")) return Icon.PLUS;
+    if (d.contains("you") || d.contains("library") || d.contains("account") || d.contains("profile")) return Icon.PERSON;
+    int[] five={Icon.HOME,Icon.BOLT,Icon.PLUS,Icon.SCREEN,Icon.PERSON};
+    return count==5 && index<5? five[index]: (index==count-1? Icon.PERSON: Icon.HOME);
   }
 
   static int indexOf(ViewGroup row, View v){ for (int i=0;i<row.getChildCount();i++) if (row.getChildAt(i)==v) return i; return 0; }
-  /** The selected tab: YouTube's own selected state when it sets one, else the last tab tapped (Home at start). */
+  /** The current tab: YouTube's own selected state when it sets one, else the last tab tapped (Home at start). */
   static boolean active(ViewGroup row, View t){
     boolean any=false; for (int i=0;i<row.getChildCount();i++){ View c=row.getChildAt(i); if (c.isSelected() || c.isActivated()){ any=true; if (c==t) return true; } }
     if (any) return false;
-    Integer i=tapped.get(row); int sel= i==null? 0: i;
-    if (row.getChildCount()==5 && sel==2) return false; // the Create (+) tab opens a screen, it is never the current tab
-    return indexOf(row,t)==sel;
+    Integer i=tapped.get(row); return indexOf(row,t)==(i==null? 0: i);
   }
 
-  /** Soft frosted-glass pill: dark translucent fill, a light top sheen and a hairline border. */
-  static final class GlassPill extends Drawable {
-    final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG), sheen=new Paint(Paint.ANTI_ALIAS_FLAG), line=new Paint(Paint.ANTI_ALIAS_FLAG); final boolean dark; final float stroke;
-    GlassPill(Context c, boolean dark){ this.dark=dark; stroke=Math.max(1f, c.getResources().getDisplayMetrics().density*0.8f);
-      line.setStyle(Paint.Style.STROKE); line.setStrokeWidth(stroke); line.setColor(dark? 0x2EFFFFFF: 0x1F000000); }
-    protected void onBoundsChange(android.graphics.Rect b){
-      fill.setShader(new LinearGradient(0,b.top,0,b.bottom, dark? 0xF2262629: 0xF7FFFFFF, dark? 0xF2141416: 0xF7F2F2F4, Shader.TileMode.CLAMP));
-      sheen.setShader(new LinearGradient(0,b.top,0,b.top+b.height()*0.55f, dark? 0x1AFFFFFF: 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)); }
-    public void draw(Canvas c){ RectF r=new RectF(getBounds()); float rad=r.height()/2f; c.drawRoundRect(r,rad,rad,fill); c.drawRoundRect(r,rad,rad,sheen);
-      r.inset(stroke/2,stroke/2); c.drawRoundRect(r,rad,rad,line); }
+  /** Thin line icon (24-unit grid) centred in the tab, with the current-tab dot under it. */
+  static final class Icon extends Drawable {
+    static final int HOME=0, BOLT=1, PLUS=2, SCREEN=3, PERSON=4, BELL=5;
+    final ViewGroup row; final View host; int kind; final float dp;
+    final Paint line=new Paint(Paint.ANTI_ALIAS_FLAG), dot=new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.Path p=new android.graphics.Path();
+    Icon(ViewGroup row, View host, int kind, float dp){ this.row=row; this.host=host; this.kind=kind; this.dp=dp;
+      line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); line.setStrokeJoin(Paint.Join.ROUND); dot.setColor(ICON_ON); }
+    public void draw(Canvas c){
+      android.graphics.Rect b=getBounds(); if (b.width()<=0) return; boolean on=active(row,host);
+      float size=23*dp, s=size/24f, x0=b.exactCenterX()-size/2, y0=b.exactCenterY()-size/2;
+      line.setColor(on? ICON_ON: ICON_OFF); line.setStrokeWidth(1.6f*dp);
+      c.save(); c.translate(x0,y0); c.scale(s,s); line.setStrokeWidth(1.45f*dp/s); path(c); c.restore();
+      if (on) c.drawCircle(b.exactCenterX(), b.exactCenterY()+size/2+6f*dp, 2.4f*dp, dot);
+    }
+    void path(Canvas c){ p.reset();
+      switch (kind){
+        case HOME: p.moveTo(4,10.6f); p.lineTo(12,4); p.lineTo(20,10.6f); p.lineTo(20,19); p.quadTo(20,20,19,20); p.lineTo(14.5f,20); p.lineTo(14.5f,14.5f);
+          p.quadTo(14.5f,13.5f,13.5f,13.5f); p.lineTo(10.5f,13.5f); p.quadTo(9.5f,13.5f,9.5f,14.5f); p.lineTo(9.5f,20); p.lineTo(5,20); p.quadTo(4,20,4,19); p.close(); c.drawPath(p,line); break;
+        case BOLT: p.moveTo(14.2f,2.6f); p.lineTo(5.6f,13.4f); p.lineTo(11.8f,13.4f); p.lineTo(9.6f,21.4f); p.lineTo(18.6f,10.4f); p.lineTo(12.4f,10.4f); p.close(); c.drawPath(p,line); break;
+        case PLUS: c.drawLine(12,4.5f,12,19.5f,line); c.drawLine(4.5f,12,19.5f,12,line); break;
+        case SCREEN: c.drawRoundRect(new RectF(3,4.5f,21,16.5f),2.2f,2.2f,line); c.drawLine(9,20,15,20,line);
+          p.moveTo(10.3f,7.8f); p.lineTo(14.6f,10.5f); p.lineTo(10.3f,13.2f); p.close(); c.drawPath(p,line); break;
+        case BELL: p.moveTo(6,16.5f); p.lineTo(6,11); p.cubicTo(6,7.5f,8.7f,5,12,5); p.cubicTo(15.3f,5,18,7.5f,18,11); p.lineTo(18,16.5f); p.lineTo(19.5f,18); p.lineTo(4.5f,18); p.close();
+          c.drawPath(p,line); c.drawLine(12,3.3f,12,5,line); c.drawArc(new RectF(10,19,14,22),0,180,false,line); break;
+        default: c.drawCircle(12,8.3f,4.3f,line); p.moveTo(3.4f,20.6f); p.cubicTo(4.8f,16.7f,8.1f,14.6f,12,14.6f); p.cubicTo(15.9f,14.6f,19.2f,16.7f,20.6f,20.6f); c.drawPath(p,line);
+      } }
     public void setAlpha(int x){} public void setColorFilter(ColorFilter f){} public int getOpacity(){ return PixelFormat.TRANSLUCENT; }
+  }
+
+  // ---------------------------------------------------------------- channel / library tab strips: small dot instead of the underline
+  static volatile boolean tabsDot;
+  /** Called from DefaultTabsBar.drawChild (smali hook) instead of drawing the underline. true = handled. */
+  public static boolean tabDot(Canvas c, RectF r, Paint p){
+    if (!tabsDot || c==null || r==null || p==null) return false;
+    try { float d=Resources.getSystem().getDisplayMetrics().density; c.drawCircle(r.centerX(), r.bottom-3.5f*d, 2.4f*d, p); } catch (Throwable t){ return false; }
+    return true;
+  }
+  /** Removes the grey line under YouTube's tab strips (DefaultTabsBar's divider paint "o", and the separator view). */
+  static void tabStrips(Activity a, View root){
+    int sep=id(a,"tabs_bar_bottom_separator");
+    ArrayList<View> out=new ArrayList<>(); collect(root,out,0);
+    for (View v: out){
+      if (v.getId()==sep && sep!=0){ if (v.getVisibility()!=View.INVISIBLE) v.setVisibility(View.INVISIBLE); continue; }
+      try { java.lang.reflect.Field f=v.getClass().getDeclaredField("o"); f.setAccessible(true); Object o=f.get(v);
+        if (o instanceof Paint && ((Paint)o).getAlpha()!=0){ ((Paint)o).setAlpha(0); v.invalidate(); } } catch (Throwable ignored){}
+    }
+  }
+  static void collect(View v, ArrayList<View> out, int depth){
+    if (depth>45 || v.getVisibility()==View.GONE) return;
+    String n=v.getClass().getName(); if (n.endsWith(".DefaultTabsBar") || (v.getId()>0 && v.getId()==id(v.getContext(),"tabs_bar_bottom_separator"))) out.add(v);
+    if (v instanceof ViewGroup){ ViewGroup g=(ViewGroup)v; for (int i=0;i<g.getChildCount();i++) collect(g.getChildAt(i),out,depth+1); }
+  }
+
+  // ---------------------------------------------------------------- top bar: round dark buttons (back, search, cast, bell, more)
+  static final WeakHashMap<View,Boolean> roundDone=new WeakHashMap<>();
+  static void topButtons(Activity a, View root){
+    int max=dp(a,60), top=dp(a,140); ArrayList<View> out=new ArrayList<>(); buttons(root,out,0,max);
+    int[] loc=new int[2];
+    for (View v: out){ if (roundDone.containsKey(v)) continue; v.getLocationOnScreen(loc); if (loc[1]>top) continue;
+      roundDone.put(v,true);
+      GradientDrawable o=new GradientDrawable(); o.setShape(GradientDrawable.OVAL); o.setColor(BAR);
+      int in=Math.max(0,(Math.min(v.getWidth(),v.getHeight())-dp(a,38))/2);
+      Drawable old=v.getBackground();
+      Drawable circle=new android.graphics.drawable.InsetDrawable(o,in);
+      v.setBackground(old==null? circle: new android.graphics.drawable.LayerDrawable(new Drawable[]{circle,old}));
+    }
+  }
+  static void buttons(View v, ArrayList<View> out, int depth, int max){
+    if (depth>30 || v.getVisibility()!=View.VISIBLE) return;
+    if ((v instanceof android.widget.ImageView) && v.isClickable() && v.getWidth()>0 && Math.abs(v.getWidth()-v.getHeight())<=v.getHeight()/5 && v.getWidth()<=max) out.add(v);
+    if (v instanceof ViewGroup){ ViewGroup g=(ViewGroup)v; for (int i=0;i<g.getChildCount();i++) buttons(g.getChildAt(i),out,depth+1,max); }
+  }
+  static View toolbar(View v, int depth){
+    if (depth>20 || v.getVisibility()!=View.VISIBLE) return null;
+    if (v.getClass().getName().endsWith("Toolbar")) return v;
+    if (v instanceof ViewGroup){ ViewGroup g=(ViewGroup)v; for (int i=0;i<g.getChildCount();i++){ View r=toolbar(g.getChildAt(i),depth+1); if (r!=null) return r; } }
+    return null;
   }
 
   // ---------------------------------------------------------------- rounded glass cards in the feeds
@@ -176,21 +248,24 @@ public final class Glass {
   static void styleList(Context c, ViewGroup rv){
     int W=rv.getWidth(); if (W<=0 || !rv.isShown()) return;
     for (int i=0;i<rv.getChildCount();i++){ View ch=rv.getChildAt(i); int w=ch.getWidth(), h=ch.getHeight();
-      boolean want= w>=W*0.92f && h>=w*0.62f && h<=w*1.35f; // a full-width video (16:9 thumbnail + title row) or a Shorts shelf
+      boolean want= w>=W*0.97f && h>=w*0.72f && h<=w*1.0f; // a full-width video: 16:9 thumbnail on top, title row under it
       boolean has=cards.containsKey(ch);
       if (want && !has) card(c,ch); else if (!want && has) uncard(ch); }
   }
 
-  static void card(Context c, View v){
-    final int ix=dp(c,10), iy=dp(c,6); final float r=dp(c,22);
-    cards.put(v,new Object[]{ v.getForeground(), v.getBackground(), v.getOutlineProvider(), v.getClipToOutline() });
-    v.setOutlineProvider(new ViewOutlineProvider(){ public void getOutline(View x, Outline o){ o.setRoundRect(ix,iy,x.getWidth()-ix,x.getHeight()-iy,r); } });
-    v.setClipToOutline(true);
-    if (v.getBackground()==null){ GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF101013,0xFF08080A}); g.setCornerRadius(r);
-      v.setBackground(new android.graphics.drawable.InsetDrawable(g,ix,iy,ix,iy)); }
-    GradientDrawable s=new GradientDrawable(); s.setCornerRadius(r); s.setColor(Color.TRANSPARENT); s.setStroke(Math.max(1,dp(c,0.8f)),0x24FFFFFF);
-    v.setForeground(new android.graphics.drawable.InsetDrawable(s,ix,iy,ix,iy));
+  /** Insets the full-bleed thumbnail by 14 dp and rounds its corners (16 dp) by painting the page black around it. */
+  static final class Inset extends Drawable {
+    final float ix, r; final Paint black=new Paint(Paint.ANTI_ALIAS_FLAG); final android.graphics.Path p=new android.graphics.Path();
+    Inset(float ix, float r){ this.ix=ix; this.r=r; black.setColor(Color.BLACK); }
+    public void draw(Canvas c){ android.graphics.Rect b=getBounds(); float w=b.width(), th=w*9f/16f; if (w<=0) return;
+      p.reset(); p.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+      p.addRect(0,0,w,th,android.graphics.Path.Direction.CW); p.addRoundRect(new RectF(ix,0,w-ix,th),r,r,android.graphics.Path.Direction.CW);
+      c.drawPath(p,black); }
+    public void setAlpha(int x){} public void setColorFilter(ColorFilter f){} public int getOpacity(){ return PixelFormat.TRANSLUCENT; }
   }
-  static void uncard(View v){ Object[] o=cards.remove(v); if (o==null) return;
-    v.setForeground((Drawable)o[0]); v.setBackground((Drawable)o[1]); v.setOutlineProvider((ViewOutlineProvider)o[2]); v.setClipToOutline((Boolean)o[3]); }
+  static void card(Context c, View v){
+    cards.put(v,new Object[]{ v.getForeground() });
+    v.setForeground(new Inset(dp(c,14),dp(c,16)));
+  }
+  static void uncard(View v){ Object[] o=cards.remove(v); if (o==null) return; v.setForeground((Drawable)o[0]); }
 }

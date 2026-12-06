@@ -22,7 +22,7 @@ env:
   BASE_TAG: v10.22
   BASE_APK: YouTube_Ultra_v10.22.apk
   NEW_VERSION: "10.23"
-  NEW_CODE: "1552692697"
+  NEW_CODE: "1552692698"
   DRAFT_TAG: v10.23-test
 jobs:
   build:
@@ -102,6 +102,9 @@ jobs:
           java -jar .deps/baksmali.jar d "$W/app/classes12.dex" -o "$W/smali12" --debug-info false
           python3 patches/v1022_smali.py "$W/smali12"
           java -jar .deps/smali.jar a -a 26 "$W/smali12" -o "$W/app/classes12.dex"
+          java -jar .deps/baksmali.jar d "$W/app/classes2.dex" -o "$W/smali2" --debug-info false
+          python3 patches/v1023_smali.py "$W/smali2"
+          java -jar .deps/smali.jar a -a 26 "$W/smali2" -o "$W/app/classes2.dex"
           grep -n "ytultra_settings_key" "$W/app/res/xml/settings_fragment_cairo.xml"
           # only the versionCode changes. versionName MUST stay the stock YouTube version (20.05.46): YouTube sends it to its servers as
           # clientVersion, and any other value (e.g. "10.22") makes every page fail with "There was a problem with the server [404]".
