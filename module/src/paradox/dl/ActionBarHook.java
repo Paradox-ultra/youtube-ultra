@@ -2,6 +2,7 @@ package paradox.dl;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
@@ -301,7 +302,7 @@ public final class ActionBarHook {
       String title = str(ctx, "ytultra_action_transcript", "Transcript");
       st.label.setText(title);
       st.pill.setContentDescription(title);
-      st.pill.setOnClickListener(v -> onTranscriptClick(v.getContext()));
+      st.pill.setOnClickListener(v -> onTranscriptClick(v.getContext(), st.videoId));
     } else {
       st.icon.setImageDrawable(new ActionIcon(kind, textColor, false));
       String title = str(ctx, "ytultra_action_summary", "Summary");
@@ -326,8 +327,24 @@ public final class ActionBarHook {
 
   // ---------------------------------------------------------------- Click handlers
 
-  private static void onTranscriptClick(Context ctx) {
-    Toast.makeText(ctx, str(ctx, "ytultra_transcript_placeholder", "Transcript viewer coming soon"), Toast.LENGTH_SHORT).show();
+  private static void onTranscriptClick(Context ctx, String fallbackVideoId) {
+    if (ctx == null) return;
+    String vid = safeVideoId();
+    if (vid == null || vid.isEmpty()) vid = fallbackVideoId != null ? fallbackVideoId : "";
+    if (vid.isEmpty()) {
+      Toast.makeText(ctx, str(ctx, "ytultra_no_video_id", "No active video found"), Toast.LENGTH_SHORT).show();
+      return;
+    }
+    Intent i = new Intent(ctx, TranscriptActivity.class);
+    i.putExtra(TranscriptActivity.EXTRA_VIDEO_ID, vid);
+    i.putExtra(TranscriptActivity.EXTRA_VIDEO_TITLE, safeVideoTitle());
+    if (!(ctx instanceof Activity)) {
+      i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+    ctx.startActivity(i);
+    if (ctx instanceof Activity) {
+      ((Activity) ctx).overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+    }
   }
 
   private static void onSummaryClick(Context ctx, String videoId) {

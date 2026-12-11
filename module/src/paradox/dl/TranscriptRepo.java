@@ -739,6 +739,28 @@ public final class TranscriptRepo {
     return paragraphs;
   }
 
+  public static String formatWithTimestamps(List<Segment> segments) {
+    if (segments == null || segments.isEmpty()) return "";
+    StringBuilder sb = new StringBuilder();
+    for (Segment seg : segments) {
+      if (seg == null || seg.text.isEmpty()) continue;
+      if (sb.length() > 0) sb.append('\n');
+      sb.append(formatTimestamp(seg.startMs)).append("  ").append(seg.text);
+    }
+    return sb.toString();
+  }
+
+  public static String formatWithoutTimestamps(List<Segment> segments) {
+    List<String> paras = buildParagraphs(segments);
+    if (paras.isEmpty()) return "";
+    StringBuilder sb = new StringBuilder();
+    for (String p : paras) {
+      if (sb.length() > 0) sb.append("\n\n");
+      sb.append(p);
+    }
+    return sb.toString();
+  }
+
   private static boolean isLeadingPunct(char c) {
     return c == ',' || c == '.' || c == '!' || c == '?' || c == ';' || c == ':' || c == '\u2026';
   }

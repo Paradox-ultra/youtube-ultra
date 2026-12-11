@@ -110,6 +110,14 @@ public class TranscriptTest {
     check("para 0 joined", "Hello world. How are you?".equals(paras.get(0)));
     check("para 1 after pause", "After a long pause.".equals(paras.get(1)));
 
+    // 8. Copy formatting modes
+    String copiedTs = TranscriptRepo.formatWithTimestamps(segs);
+    check("copy with timestamps",
+        copiedTs.contains("0:00  Hello world.") && copiedTs.contains("0:06  After a long pause."));
+    String copiedPlain = TranscriptRepo.formatWithoutTimestamps(segs);
+    check("copy without timestamps",
+        "Hello world. How are you?\n\nAfter a long pause.".equals(copiedPlain));
+
     System.out.println("TranscriptTest: " + passed + " passed, " + failed + " failed");
     if (failed > 0) System.exit(1);
   }
