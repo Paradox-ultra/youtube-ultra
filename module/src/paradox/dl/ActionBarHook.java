@@ -307,7 +307,7 @@ public final class ActionBarHook {
       String title = str(ctx, "ytultra_action_summary", "Summary");
       st.label.setText(title);
       st.pill.setContentDescription(title);
-      st.pill.setOnClickListener(v -> onSummaryClick(v.getContext()));
+      st.pill.setOnClickListener(v -> onSummaryClick(v.getContext(), st.videoId));
     }
   }
 
@@ -330,8 +330,8 @@ public final class ActionBarHook {
     Toast.makeText(ctx, str(ctx, "ytultra_transcript_placeholder", "Transcript viewer coming soon"), Toast.LENGTH_SHORT).show();
   }
 
-  private static void onSummaryClick(Context ctx) {
-    Toast.makeText(ctx, str(ctx, "ytultra_summary_placeholder", "Gemini summary coming soon"), Toast.LENGTH_SHORT).show();
+  private static void onSummaryClick(Context ctx, String videoId) {
+    GeminiHandoff.openFromCurrentVideo(ctx, videoId);
   }
 
   private static void onDislikeClick(Context ctx, ButtonState st) {
@@ -671,10 +671,30 @@ public final class ActionBarHook {
     }
   }
 
-  private static String safeVideoId() {
+  static String safeVideoId() {
     try {
       Object r = Class.forName("app.morphe.extension.youtube.shared.VideoInformation")
           .getMethod("getVideoId").invoke(null);
+      return r != null ? r.toString() : "";
+    } catch (Throwable t) {
+      return "";
+    }
+  }
+
+  static String safeVideoTitle() {
+    try {
+      Object r = Class.forName("app.morphe.extension.youtube.shared.VideoInformation")
+          .getMethod("getVideoTitle").invoke(null);
+      return r != null ? r.toString() : "";
+    } catch (Throwable t) {
+      return "";
+    }
+  }
+
+  static String safeChannelName() {
+    try {
+      Object r = Class.forName("app.morphe.extension.youtube.shared.VideoInformation")
+          .getMethod("getChannelName").invoke(null);
       return r != null ? r.toString() : "";
     } catch (Throwable t) {
       return "";

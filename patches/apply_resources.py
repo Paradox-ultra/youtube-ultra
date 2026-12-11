@@ -75,6 +75,8 @@ def strings(s):
         '    <string name="ytultra_action_dislike">Dislike</string>\n'
         '    <string name="ytultra_transcript_placeholder">Transcript viewer coming soon</string>\n'
         '    <string name="ytultra_summary_placeholder">Gemini summary coming soon</string>\n'
+        '    <string name="ytultra_prompt_copied_gemini">Prompt copied, paste it into Gemini</string>\n'
+        '    <string name="ytultra_no_video_id">No active video found</string>\n'
     )
     s = once(s, "</resources>", extra + "</resources>")
     return s
