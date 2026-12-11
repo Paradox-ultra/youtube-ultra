@@ -2462,3 +2462,19 @@
  
      return-void
  .end method
+--- a/classes12/app/morphe/extension/youtube/patches/utils/ReturnYouTubeDislikePatch.smali
++++ b/classes12/app/morphe/extension/youtube/patches/utils/ReturnYouTubeDislikePatch.smali
+@@ -2640,6 +2640,12 @@
+ 
+     if-eqz p0, :cond_3e
+ 
++    invoke-static {}, Lparadox/dl/ActionBarHook;->shouldMoveSegmentedDislike()Z
++
++    move-result p0
++
++    if-nez p0, :cond_3e
++
+     sget-object p0, Lapp/morphe/extension/youtube/patches/utils/ReturnYouTubeDislikePatch;->currentVideoData:Lapp/morphe/extension/youtube/returnyoutubedislike/ReturnYouTubeDislike;
+ 
+     if-nez p0, :cond_2b
+

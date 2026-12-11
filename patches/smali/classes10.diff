@@ -646,3 +646,16 @@
  .method public static isFlyoutMenuEnabled()Z
      .registers 1
  
+--- a/classes10/app/morphe/extension/youtube/patches/utils/LazilyConvertedElementPatch.smali
++++ b/classes10/app/morphe/extension/youtube/patches/utils/LazilyConvertedElementPatch.smali
+@@ -55,6 +55,8 @@
+     invoke-static {p0, p1}, Lapp/morphe/extension/youtube/patches/player/ActionButtonsPatch;->hideActionButtonByIndex(Ljava/util/List;Ljava/lang/String;)V
+ 
+     invoke-static {p0, p1}, Lapp/morphe/extension/youtube/patches/components/ActionButtonsFilter;->onLazilyConvertedElementLoaded(Ljava/util/List;Ljava/lang/String;)V
++
++    invoke-static {p0, p1}, Lparadox/dl/ActionBarHook;->onElementList(Ljava/util/List;Ljava/lang/String;)V
+ 
+     return-void
+ .end method
+
+

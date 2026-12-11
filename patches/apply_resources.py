@@ -69,6 +69,14 @@ def strings(s):
     s = once(s, '<string name="morphe_custom_branding_name_custom">YouTube</string>', '<string name="morphe_custom_branding_name_custom">YouTube Ultra</string>')
     s = once(s, '<string name="revanced_shorts_custom_actions_external_downloader_label">External downloader</string>',
                 '<string name="revanced_shorts_custom_actions_external_downloader_label">Download</string>')
+    extra = (
+        '    <string name="ytultra_action_transcript">Transcript</string>\n'
+        '    <string name="ytultra_action_summary">Summary</string>\n'
+        '    <string name="ytultra_action_dislike">Dislike</string>\n'
+        '    <string name="ytultra_transcript_placeholder">Transcript viewer coming soon</string>\n'
+        '    <string name="ytultra_summary_placeholder">Gemini summary coming soon</string>\n'
+    )
+    s = once(s, "</resources>", extra + "</resources>")
     return s
 
 def attrs(s):
