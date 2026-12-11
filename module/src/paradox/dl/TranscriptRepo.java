@@ -29,7 +29,7 @@ import org.schabi.newpipe.extractor.stream.SubtitlesStream;
  */
 public final class TranscriptRepo {
   private static final String TAG = "ParadoxTranscript";
-  private static volatile boolean sDebugLog = true;
+  private static volatile boolean sDebugLog = false;
 
   private static final ExecutorService EXEC = Executors.newCachedThreadPool();
   private static final int MAX_CACHE = 24;

@@ -362,6 +362,7 @@ public class TranscriptActivity extends Activity {
     TextView tv = new TextView(this);
     tv.setText(text);
     tv.setGravity(Gravity.CENTER);
+    tv.setMaxLines(2);
     tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
     tv.setMinHeight(dp(36));
     tv.setPadding(dp(12), dp(8), dp(12), dp(8));
