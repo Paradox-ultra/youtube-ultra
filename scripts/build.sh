@@ -39,6 +39,10 @@ for diff in "$ROOT"/patches/smali/classes*.diff; do
   "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/$dex" -o "$W/app/$dex.dex"
 done
 python3 "$ROOT/patches/v1022_smali.py" "$W/smali/classes12" && python3 "$ROOT/patches/v1023_smali.py" "$W/smali/classes12" && "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/classes12" -o "$W/app/classes12.dex"
+# v10.24: Transcript/Summary rows in every video ⋮ menu (classes10 is already disassembled above)
+"$JAVA" -jar "$DEPS/baksmali.jar" d "$W/app/classes9.dex" -o "$W/smali/classes9" --debug-info false
+python3 "$ROOT/patches/v1024_menu.py" "$W/smali"
+for dex in classes9 classes10; do "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/$dex" -o "$W/app/$dex.dex"; done
 cp "$ROOT/build/module/classes.dex" "$W/app/classes13.dex"
 mkdir -p "$W/app/unknown"; cp -r "$ROOT/build/module/res/paradox" "$W/app/unknown/"
 

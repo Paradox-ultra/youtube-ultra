@@ -99,16 +99,31 @@ public final class ActionBarHook {
         sSegmentedDislikeDivider = new WeakReference<>(null);
       }
 
-      int dislikeIndex = findStandaloneDislikeIndex(list, vid);
-      int likeIndex = findLikeIndex(list, vid);
-      if (likeIndex < 0) likeIndex = 0;   // Like is the first button of the row
+      // Final order: Like, Transcript, Summary, Download, then the rest (Share, Save, ...), Dislike last.
+      // slots mirrors list with the button names, so indices stay in step while buttons are moved.
+      List<String> names = survivingButtonNames(list, vid);
+      List<String> slots = names != null ? new ArrayList<>(names) : null;
       Object standaloneDislike = null;
-      if (dislikeIndex >= 0 && dislikeIndex < list.size()) {
+      int dislikeIndex = slots != null ? slots.indexOf("DISLIKE") : -1;
+      if (dislikeIndex >= 0) {
         standaloneDislike = list.remove(dislikeIndex);
-        if (dislikeIndex < likeIndex) likeIndex--;
+        slots.remove(dislikeIndex);
       }
-      // Transcript and Summary go right after Like; Dislike goes last.
+      int likeIndex = 0;   // Like is the first button of the row when the names are unknown
+      if (slots != null) {
+        for (int i = 0; i < slots.size(); i++) {
+          if ("LIKE".equals(slots.get(i)) || "LIKE_DISLIKE".equals(slots.get(i))) { likeIndex = i; break; }
+        }
+      }
       int insertAt = Math.min(likeIndex + 1, list.size());
+      int downloadIndex = slots != null ? slots.indexOf("DOWNLOAD") : -1;
+      if (downloadIndex >= 0 && downloadIndex != insertAt) {
+        Object download = list.remove(downloadIndex);
+        slots.remove(downloadIndex);
+        if (downloadIndex < insertAt) insertAt--;
+        list.add(insertAt, download);
+        slots.add(insertAt, "DOWNLOAD");
+      }
 
       boolean appendMovedDislike = (standaloneDislike == null) && !hideDislike && !hideLikeDislike;
       sDislikeMovedFromSegmented = appendMovedDislike;
@@ -336,13 +351,20 @@ public final class ActionBarHook {
     if (ctx == null) return;
     String vid = safeVideoId();
     if (vid == null || vid.isEmpty()) vid = fallbackVideoId != null ? fallbackVideoId : "";
+    openTranscript(ctx, vid, safeVideoTitle());
+  }
+
+  /** Opens the transcript screen for any video (also used by the ⋮ menus). */
+  static void openTranscript(Context ctx, String vid, String title) {
+    if (ctx == null) return;
+    if (vid == null) vid = "";
     if (vid.isEmpty()) {
       Toast.makeText(ctx, str(ctx, "ytultra_no_video_id", "No active video found"), Toast.LENGTH_SHORT).show();
       return;
     }
     Intent i = new Intent(ctx, TranscriptActivity.class);
     i.putExtra(TranscriptActivity.EXTRA_VIDEO_ID, vid);
-    i.putExtra(TranscriptActivity.EXTRA_VIDEO_TITLE, safeVideoTitle());
+    i.putExtra(TranscriptActivity.EXTRA_VIDEO_TITLE, title);
     if (!(ctx instanceof Activity)) {
       i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
@@ -615,22 +637,6 @@ public final class ActionBarHook {
 
   // ---------------------------------------------------------------- Reflection helpers for ActionButtonsFilter / Settings / VideoInformation
 
-  private static int findStandaloneDislikeIndex(List<Object> list, String vid) {
-    List<String> names = survivingButtonNames(list, vid);
-    return names == null ? -1 : names.indexOf("DISLIKE");
-  }
-
-  /** Index of the Like button (plain or segmented Like/Dislike) in the action bar, or -1 when unknown. */
-  private static int findLikeIndex(List<Object> list, String vid) {
-    List<String> names = survivingButtonNames(list, vid);
-    if (names == null) return -1;
-    for (int i = 0; i < names.size(); i++) {
-      String n = names.get(i);
-      if (n.contains("LIKE") && !"DISLIKE".equals(n)) return i;
-    }
-    return -1;
-  }
-
   /** Names of the action bar buttons left after the hide-action-button settings, in list order; null when they can't be matched to the list. */
   private static List<String> survivingButtonNames(List<Object> list, String vid) {
     try {
@@ -773,7 +779,7 @@ public final class ActionBarHook {
     }
   }
 
-  private static final class ActionIcon extends Drawable {
+  static final class ActionIcon extends Drawable {
     private final int kind;
     private final boolean filled;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

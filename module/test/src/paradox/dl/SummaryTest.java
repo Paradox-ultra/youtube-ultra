@@ -19,8 +19,9 @@ public class SummaryTest {
     check("contains watch url", prompt.contains("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
     check("preserves title with $ and unicode", prompt.contains("Title: Dollar $100 \\ backslash & हिंदी ಕನ್ನಡ"));
     check("preserves channel with $", prompt.contains("Channel: Channel $Name"));
-    check("asks for short summary first", prompt.contains("Start your answer with a short summary")
-        && prompt.indexOf("short summary") < prompt.indexOf("1. The key points"));
+    check("asks for short summary only", prompt.contains("Reply with only a short summary"));
+    check("menu after summary", prompt.indexOf("short summary") < prompt.indexOf("1. Detailed summary"));
+    check("menu has prompts and links", prompt.contains("3. Prompts said in the video") && prompt.contains("4. Links, tools and resources mentioned"));
     check("contains fallback instruction", prompt.contains("If you cannot open the video, say so instead of guessing."));
 
     String blankMeta = GeminiHandoff.buildPrompt("abc123", "   ", null);

@@ -20,11 +20,18 @@ public final class GeminiHandoff {
       "Summarize this YouTube video: {url}\n\n"
           + "Title: {title}\n"
           + "Channel: {channel}\n\n"
-          + "Start your answer with a short summary of the whole video (3 to 4 sentences), "
-          + "under the heading \"Summary\". Then give me:\n"
-          + "1. The key points as short bullets, each with a timestamp.\n"
-          + "2. Any steps, numbers, tools or links mentioned.\n"
-          + "3. One line on who this video is for.\n\n"
+          + "Reply with only a short summary of the whole video (3 to 4 sentences), under the heading \"Summary\".\n\n"
+          + "Then end with this menu, exactly as written, and wait for me to reply with a number:\n"
+          + "What else do you want from this video?\n"
+          + "1. Detailed summary\n"
+          + "2. Key points with timestamps\n"
+          + "3. Prompts said in the video\n"
+          + "4. Links, tools and resources mentioned\n"
+          + "5. Steps, numbers and instructions\n"
+          + "6. Quotes worth saving\n"
+          + "7. Who this video is for\n\n"
+          + "When I reply with a number, give me that part, using only what is in the video "
+          + "(say so if there is none), then show the same menu again.\n\n"
           + "If you cannot open the video, say so instead of guessing.";
 
   public enum Route {
@@ -83,8 +90,12 @@ public final class GeminiHandoff {
 
     Route route = chooseRoute(canResolveSend, installed);
     if (route == Route.SEND_TO_GEMINI) {
+      // An already-open Gemini can ignore the shared text, so the prompt is on the clipboard too.
+      copyPrompt(ctx, prompt);
       try {
         ctx.startActivity(sendIntent);
+        Toast.makeText(ctx, ActionBarHook.str(ctx, "ytultra_prompt_copied_also",
+            "Prompt copied too, paste it if Gemini opens empty"), Toast.LENGTH_SHORT).show();
         return;
       } catch (Throwable t) {
         Log.w(TAG, "ACTION_SEND to Gemini failed; falling back to launcher", t);
