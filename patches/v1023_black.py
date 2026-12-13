@@ -3,7 +3,7 @@
    - Pitch black: the dark theme's grey backgrounds and surfaces (feed, top/bottom bars, menus, sheets, dialogs,
      settings) become pure black #000000. Only near-black neutral greys whose name says black/dark are touched, and
      each keeps its own alpha, so text, icons, dividers and the light theme are unchanged.
-   - App icon: the Paradox play-button artwork (patches/res/launcher/icon.jpg) as an adaptive icon on black, with a plain
+   - App icon: drawn by launcher_icon.py (black play-button badge on white), as an adaptive icon, with a plain
      PNG fallback, used by the app and by every launcher alias in the manifest."""
 import pathlib, re, sys
 d = pathlib.Path(sys.argv[1]); here = pathlib.Path(__file__).resolve().parent
@@ -32,26 +32,7 @@ for cf in sorted((d/"res").glob("values*/colors.xml")):
 if named == 0: raise SystemExit("dark theme colours (morphe_runtime_dark_theme_*) not found in res/values*/colors.xml")
 
 # ---------------------------------------------------------------- app icon
-# Drawn here from patches/res/launcher/icon.jpg (white artwork on black) with Pillow: the artwork becomes white on a
-# transparent layer (its brightness is the alpha), sized into the adaptive icon's safe zone.
-from PIL import Image
-src = Image.open(here/"res/launcher/icon.jpg").convert("L")
-logo = src.crop(src.point(lambda v: 255 if v > 60 else 0).getbbox()); lw0, lh0 = logo.size
-def art(canvas, frac):
-    s = canvas*frac/max(lw0, lh0); w, h = round(lw0*s), round(lh0*s)
-    a = Image.new("RGBA", (w, h), (255, 255, 255, 0)); a.putalpha(logo.resize((w, h), Image.LANCZOS))
-    c = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0)); c.paste(a, ((canvas-w)//2, (canvas-h)//2), a); return c
-for dn, px in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
-    md = d/"res"/f"mipmap-{dn}"; md.mkdir(exist_ok=True)
-    art(px*108//48, 0.56).save(md/"ytultra_launcher_fg.png", optimize=True)        # 108 dp layer, artwork inside the 66 dp safe zone
-    legacy = Image.new("RGBA", (px, px), (0, 0, 0, 255)); legacy.alpha_composite(art(px, 0.72))
-    legacy.convert("RGB").save(md/"ytultra_launcher.png", optimize=True)            # launchers without adaptive icons
-ad = d/"res/mipmap-anydpi-v26"; ad.mkdir(exist_ok=True)
-(ad/"ytultra_launcher.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-    '    <background android:drawable="@android:color/black" />\n    <foreground android:drawable="@mipmap/ytultra_launcher_fg" />\n'
-    '    <monochrome android:drawable="@mipmap/ytultra_launcher_fg" />\n</adaptive-icon>\n', encoding="utf-8")
-mf = d/"AndroidManifest.xml"; m = mf.read_text(encoding="utf-8")
-m, ni = re.subn(r'android:(icon|roundIcon)="@mipmap/(?!ytultra_launcher")[^"]+"', r'android:\1="@mipmap/ytultra_launcher"', m)
-if ni == 0 and '@mipmap/ytultra_launcher"' not in m: raise SystemExit("no launcher icon found in the manifest")
-mf.write_text(m, encoding="utf-8")
+# Drawn by launcher_icon.py (black play-button badge on white).
+sys.path.insert(0, str(here)); import launcher_icon
+ni = launcher_icon.apply(d)
 print(f"v10.23 resources: pitch black ({total} colours, {named} theme colours), app icon on {ni} manifest entries")
