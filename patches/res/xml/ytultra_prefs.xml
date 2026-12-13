@@ -75,6 +75,8 @@
         <SwitchPreference android:title="@string/revanced_skip_autoplay_countdown_title" android:key="revanced_skip_autoplay_countdown"/>
         <app.morphe.extension.youtube.settings.preference.ForceOriginalAudioSwitchPreference android:icon="@drawable/revanced_hide_player_flyout_menu_audio_track_icon" android:title="@string/morphe_force_original_audio_title" android:key="morphe_force_original_audio"/>
         <SwitchPreference android:title="@string/revanced_disable_speed_overlay_title" android:key="revanced_disable_speed_overlay"/>
+        <SwitchPreference android:icon="@drawable/empty_icon" android:title="@string/ytultra_show_transcript_button_title" android:key="ytultra_show_transcript_button" android:defaultValue="true"/>
+        <SwitchPreference android:icon="@drawable/empty_icon" android:title="@string/ytultra_show_summary_button_title" android:key="ytultra_show_summary_button" android:defaultValue="true"/>
         </PreferenceCategory>
   <PreferenceCategory android:title="Clean feed"><SwitchPreference android:icon="@drawable/revanced_preference_screen_shorts_icon" android:title="Hide Shorts shelves" android:key="revanced_hide_shorts_shelf"/>
         <SwitchPreference android:icon="@drawable/revanced_hide_navigation_home_button_icon" android:title="Shorts shelf: Home feed and related videos" android:key="revanced_hide_shorts_shelf_home_related_videos"/>

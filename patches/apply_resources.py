@@ -69,6 +69,28 @@ def strings(s):
     s = once(s, '<string name="morphe_custom_branding_name_custom">YouTube</string>', '<string name="morphe_custom_branding_name_custom">YouTube Ultra</string>')
     s = once(s, '<string name="revanced_shorts_custom_actions_external_downloader_label">External downloader</string>',
                 '<string name="revanced_shorts_custom_actions_external_downloader_label">Download</string>')
+    extra = (
+        '    <string name="ytultra_action_transcript">Transcript</string>\n'
+        '    <string name="ytultra_action_summary">Summary</string>\n'
+        '    <string name="ytultra_action_dislike">Dislike</string>\n'
+        '    <string name="ytultra_show_transcript_button_title">Show Transcript button</string>\n'
+        '    <string name="ytultra_show_summary_button_title">Show Summary button</string>\n'
+        '    <string name="ytultra_prompt_copied_gemini">Prompt copied, paste it into Gemini</string>\n'
+        '    <string name="ytultra_no_video_id">No active video found</string>\n'
+        '    <string name="ytultra_transcript_with_timestamps">With timestamps</string>\n'
+        '    <string name="ytultra_transcript_without_timestamps">Without timestamps</string>\n'
+        '    <string name="ytultra_transcript_loading">Loading transcript…</string>\n'
+        '    <string name="ytultra_transcript_empty">No transcript available for this video</string>\n'
+        '    <string name="ytultra_transcript_error">Couldn\\\'t load transcript</string>\n'
+        '    <string name="ytultra_transcript_retry">Retry</string>\n'
+        '    <string name="ytultra_transcript_auto_generated">Auto-generated</string>\n'
+        '    <string name="ytultra_transcript_copied">Transcript copied</string>\n'
+        '    <string name="ytultra_transcript_copy">Copy transcript</string>\n'
+        '    <string name="ytultra_transcript_back">Back</string>\n'
+        '    <string name="ytultra_transcript_seeked">Jumped to %s</string>\n'
+        '    <string name="ytultra_transcript_languages">Select language</string>\n'
+    )
+    s = once(s, "</resources>", extra + "</resources>")
     return s
 
 def attrs(s):
@@ -120,6 +142,7 @@ ULTRA_COMPONENTS = """        <activity android:exported="false" android:label="
             </intent-filter>
         </activity>
         <activity android:excludeFromRecents="true" android:exported="false" android:label="YouTube Ultra" android:name="paradox.dl.UltraActionActivity" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <activity android:configChanges="keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize" android:exported="false" android:label="Transcript" android:name="paradox.dl.TranscriptActivity" android:theme="@android:style/Theme.Black.NoTitleBar"/>
 """
 
 def ultra_settings_entry(s):
