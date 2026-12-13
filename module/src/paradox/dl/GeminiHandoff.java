@@ -20,11 +20,11 @@ public final class GeminiHandoff {
       "Summarize this YouTube video: {url}\n\n"
           + "Title: {title}\n"
           + "Channel: {channel}\n\n"
-          + "Give me:\n"
-          + "1. A 3-sentence TL;DR.\n"
-          + "2. The key points as short bullets, each with a timestamp.\n"
-          + "3. Any steps, numbers, tools or links mentioned.\n"
-          + "4. One line on who this video is for.\n\n"
+          + "Start your answer with a short summary of the whole video (3 to 4 sentences), "
+          + "under the heading \"Summary\". Then give me:\n"
+          + "1. The key points as short bullets, each with a timestamp.\n"
+          + "2. Any steps, numbers, tools or links mentioned.\n"
+          + "3. One line on who this video is for.\n\n"
           + "If you cannot open the video, say so instead of guessing.";
 
   public enum Route {

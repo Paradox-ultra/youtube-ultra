@@ -100,10 +100,15 @@ public final class ActionBarHook {
       }
 
       int dislikeIndex = findStandaloneDislikeIndex(list, vid);
+      int likeIndex = findLikeIndex(list, vid);
+      if (likeIndex < 0) likeIndex = 0;   // Like is the first button of the row
       Object standaloneDislike = null;
       if (dislikeIndex >= 0 && dislikeIndex < list.size()) {
         standaloneDislike = list.remove(dislikeIndex);
+        if (dislikeIndex < likeIndex) likeIndex--;
       }
+      // Transcript and Summary go right after Like; Dislike goes last.
+      int insertAt = Math.min(likeIndex + 1, list.size());
 
       boolean appendMovedDislike = (standaloneDislike == null) && !hideDislike && !hideLikeDislike;
       sDislikeMovedFromSegmented = appendMovedDislike;
@@ -111,11 +116,11 @@ public final class ActionBarHook {
       int rev = Ui.dark(ctx) ? 1 : 2;
       if (showTranscript) {
         Object c = makeComponent(KIND_TRANSCRIPT, vid, rev);
-        if (c != null) list.add(c);
+        if (c != null) list.add(insertAt++, c);
       }
       if (showSummary) {
         Object c = makeComponent(KIND_SUMMARY, vid, rev);
-        if (c != null) list.add(c);
+        if (c != null) list.add(insertAt, c);
       }
       if (standaloneDislike != null && !hideDislike) {
         list.add(standaloneDislike);
@@ -611,18 +616,35 @@ public final class ActionBarHook {
   // ---------------------------------------------------------------- Reflection helpers for ActionButtonsFilter / Settings / VideoInformation
 
   private static int findStandaloneDislikeIndex(List<Object> list, String vid) {
+    List<String> names = survivingButtonNames(list, vid);
+    return names == null ? -1 : names.indexOf("DISLIKE");
+  }
+
+  /** Index of the Like button (plain or segmented Like/Dislike) in the action bar, or -1 when unknown. */
+  private static int findLikeIndex(List<Object> list, String vid) {
+    List<String> names = survivingButtonNames(list, vid);
+    if (names == null) return -1;
+    for (int i = 0; i < names.size(); i++) {
+      String n = names.get(i);
+      if (n.contains("LIKE") && !"DISLIKE".equals(n)) return i;
+    }
+    return -1;
+  }
+
+  /** Names of the action bar buttons left after the hide-action-button settings, in list order; null when they can't be matched to the list. */
+  private static List<String> survivingButtonNames(List<Object> list, String vid) {
     try {
-      if (vid == null || vid.isEmpty()) return -1;
+      if (vid == null || vid.isEmpty()) return null;
       Class<?> filterCls = Class.forName("app.morphe.extension.youtube.patches.components.ActionButtonsFilter");
       Field fMap = filterCls.getDeclaredField("actionButtonLookup");
       fMap.setAccessible(true);
       Object mapObj = fMap.get(null);
-      if (!(mapObj instanceof Map)) return -1;
+      if (!(mapObj instanceof Map)) return null;
 
       List<?> rawButtons;
       synchronized (mapObj) {
         rawButtons = (List<?>) ((Map<?, ?>) mapObj).get(vid);
-        if (rawButtons == null) return -1;
+        if (rawButtons == null) return null;
         rawButtons = new ArrayList<>(rawButtons);
       }
 
@@ -639,16 +661,9 @@ public final class ActionBarHook {
           survivingNames.add(((Enum<?>) btn).name());
         }
       }
-      if (survivingNames.size() != list.size()) {
-        return -1;
-      }
-      for (int i = 0; i < survivingNames.size(); i++) {
-        if ("DISLIKE".equals(survivingNames.get(i))) {
-          return i;
-        }
-      }
+      return survivingNames.size() == list.size() ? survivingNames : null;
     } catch (Throwable ignored) {}
-    return -1;
+    return null;
   }
 
   private static Object makeComponent(int kind, String videoId, int rev) {
