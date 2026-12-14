@@ -4,7 +4,7 @@ import android.view.*; import android.view.animation.*; import android.widget.*;
 public final class Ui {
   /** YouTube palette following the system light/dark setting. */
   public static final class Pal { public final boolean dark; public final int bg, sheet, text, sub, ripple, track, chip, line, shimmerBase, shimmerHi, scrim;
-    Pal(boolean d){ dark=d; bg=d?0xFF0F0F0F:0xFFFFFFFF; sheet=d?0xFF212121:0xFFFFFFFF; text=d?0xFFF1F1F1:0xFF0F0F0F; sub=d?0xFFAAAAAA:0xFF606060; ripple=d?0x33FFFFFF:0x1F000000; track=d?0x4DFFFFFF:0x33000000; chip=d?0x1FFFFFFF:0x0D000000;
+    Pal(boolean d){ dark=d; bg=d?0xFF000000:0xFFFFFFFF; sheet=d?0xFF000000:0xFFFFFFFF; text=d?0xFFF1F1F1:0xFF0F0F0F; sub=d?0xFFAAAAAA:0xFF606060; ripple=d?0x33FFFFFF:0x1F000000; track=d?0x4DFFFFFF:0x33000000; chip=d?0x1FFFFFFF:0x0D000000;
       line=d?0x1AFFFFFF:0x1A000000; shimmerBase=d?0x24FFFFFF:0x12000000; shimmerHi=d?0x2EFFFFFF:0xB3FFFFFF; scrim=0x99000000; } }
   /** Decided fresh on every show, never cached: YouTube's own theme as RVX tracks it (explicit Light/Dark, or the device theme it follows), else the phone's system setting.
    *  Deliberately NOT the Context's configuration: inside YouTube's process that can carry YouTube's/AppCompat's override and flip between opens. */
@@ -165,7 +165,7 @@ public final class Ui {
   public static Drawable progress(Context c, int fill, int track){ float r=dp(c,2);
     GradientDrawable t=new GradientDrawable(); t.setColor(track); t.setCornerRadius(r); GradientDrawable f=new GradientDrawable(); f.setColor(fill); f.setCornerRadius(r);
     LayerDrawable ld=new LayerDrawable(new Drawable[]{t, new ClipDrawable(f, Gravity.START, ClipDrawable.HORIZONTAL)}); ld.setId(0, android.R.id.background); ld.setId(1, android.R.id.progress); return ld; }
-  public static final int BG=0xFF000000, CARD=0xFF121214, SILVER=0xFFD6D6DC, DIM=0xFF8A8A92, ACCENT=0xFFFFFFFF, LINE=0xFF26262A;
+  public static final int BG=0xFF000000, CARD=0xFF000000, SILVER=0xFFD6D6DC, DIM=0xFF8A8A92, ACCENT=0xFFFFFFFF, LINE=0xFF26262A;
   public static void black(Activity a){
     Window w=a.getWindow(); w.setBackgroundDrawable(new ColorDrawable(BG));
     w.setStatusBarColor(BG); w.setNavigationBarColor(BG);
@@ -175,7 +175,7 @@ public final class Ui {
     if (stroke!=0) g.setStroke(2, stroke); return g; }
   public static Button button(Context c, String s){
     Button b=new Button(c); b.setText(s); b.setAllCaps(false); b.setTextColor(ACCENT); b.setTextSize(15);
-    b.setBackground(round(0xFF1C1C20, dp(c,12), 0xFF3A3A40)); b.setPadding(dp(c,16),dp(c,10),dp(c,16),dp(c,10)); return b; }
+    b.setBackground(round(0xFF000000, dp(c,12), 0xFF3A3A40)); b.setPadding(dp(c,16),dp(c,10),dp(c,16),dp(c,10)); return b; }
   public static String size(long b){
     if (b<=0) return "?";
     if (b<1024*1024) return String.format(java.util.Locale.US,"%.0f KB", b/1024.0);

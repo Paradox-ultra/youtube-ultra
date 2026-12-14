@@ -42,3 +42,8 @@ so it applies with `patch -p1` from the folder that holds `classesN/`.
 
 Some hunks only renumber smali labels (`:cond_29` → `:cond_2c`) because code
 was inserted above them; they change nothing else.
+
+## v10.23 resources (`v1023_black.py`)
+
+- **Pitch black**: the dark theme's grey backgrounds and surfaces become pure black `#000000` (the `morphe_runtime_dark_theme_*` colours, plus every near-black neutral grey whose name says black/dark; alpha kept).
+- **App icon** (v10.24): a black rounded play-button badge with a white play triangle on white, drawn as shapes by `launcher_icon.py` (Pillow, no source picture) as an adaptive icon with a themed-icon layer, on every launcher entry in the manifest.
