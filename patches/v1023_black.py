@@ -3,7 +3,7 @@
    - Pitch black: the dark theme's grey backgrounds and surfaces (feed, top/bottom bars, menus, sheets, dialogs,
      settings) become pure black #000000. Only near-black neutral greys whose name says black/dark are touched, and
      each keeps its own alpha, so text, icons, dividers and the light theme are unchanged.
-   - App icon: drawn by launcher_icon.py (black play-button badge on white), as an adaptive icon, with a plain
+   - App icon: drawn by launcher_icon.py (the Paradox play-button artwork, res/launcher/icon.jpg, on black), as an adaptive icon, with a plain
      PNG fallback, used by the app and by every launcher alias in the manifest."""
 import pathlib, re, sys
 d = pathlib.Path(sys.argv[1]); here = pathlib.Path(__file__).resolve().parent
@@ -32,7 +32,7 @@ for cf in sorted((d/"res").glob("values*/colors.xml")):
 if named == 0: raise SystemExit("dark theme colours (morphe_runtime_dark_theme_*) not found in res/values*/colors.xml")
 
 # ---------------------------------------------------------------- app icon
-# Drawn by launcher_icon.py (black play-button badge on white).
+# Drawn by launcher_icon.py (the Paradox play-button artwork on black).
 sys.path.insert(0, str(here)); import launcher_icon
 ni = launcher_icon.apply(d)
 print(f"v10.23 resources: pitch black ({total} colours, {named} theme colours), app icon on {ni} manifest entries")

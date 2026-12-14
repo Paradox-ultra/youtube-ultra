@@ -77,6 +77,7 @@
         <SwitchPreference android:title="@string/revanced_disable_speed_overlay_title" android:key="revanced_disable_speed_overlay"/>
         <SwitchPreference android:icon="@drawable/empty_icon" android:title="@string/ytultra_show_transcript_button_title" android:key="ytultra_show_transcript_button" android:defaultValue="true"/>
         <SwitchPreference android:icon="@drawable/empty_icon" android:title="@string/ytultra_show_summary_button_title" android:key="ytultra_show_summary_button" android:defaultValue="true"/>
+        <Preference android:title="Summary app" android:summary="Which AI app Summary opens: Gemini, ChatGPT, Claude, Perplexity and more" android:key="ytultra_summary_app_pick" android:persistent="false" app:iconSpaceReserved="false"><intent android:targetPackage="app.paradox.youtube" android:targetClass="paradox.dl.UltraActionActivity"><extra android:name="do" android:value="summary_app"/></intent></Preference>
         </PreferenceCategory>
   <PreferenceCategory android:title="Clean feed"><SwitchPreference android:icon="@drawable/revanced_preference_screen_shorts_icon" android:title="Hide Shorts shelves" android:key="revanced_hide_shorts_shelf"/>
         <SwitchPreference android:icon="@drawable/revanced_hide_navigation_home_button_icon" android:title="Shorts shelf: Home feed and related videos" android:key="revanced_hide_shorts_shelf_home_related_videos"/>

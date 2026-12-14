@@ -87,7 +87,7 @@ public final class MenuHook {
       if (showSummary) {
         mine.add(new Item(ActionBarHook.str(ctx, "ytultra_action_summary", "Summary"),
             icon(ctx, ActionBarHook.KIND_SUMMARY, color),
-            () -> GeminiHandoff.openSummary(activityOr(ctx), vid, "", "")));
+            () -> SummaryHandoff.openSummary(activityOr(ctx), vid, "", "")));
       }
       synchronized (PENDING) {
         PENDING.clear();

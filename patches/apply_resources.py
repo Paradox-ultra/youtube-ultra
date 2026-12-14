@@ -53,6 +53,10 @@ PARADOX_COMPONENTS = """        <activity android:configChanges="keyboardHidden|
         <service android:exported="false" android:foregroundServiceType="dataSync" android:name="paradox.dl.DownloadService"/>
 """
 
+# v10.26: keep in step with module/src/paradox/dl/SummaryApps.java
+SUMMARY_APP_PACKAGES = ("com.google.android.apps.bard", "com.openai.chatgpt", "com.anthropic.claude", "ai.perplexity.app.android",
+                        "com.microsoft.copilot", "ai.x.grok", "com.deepseek.chat", "com.facebook.stella")
+
 def manifest(s):
     # The intro screen becomes the only launcher entry (it opens YouTube's home after 2 s).
     s = re.sub(r"<intent-filter[^>]*>.*?</intent-filter>",
@@ -61,7 +65,9 @@ def manifest(s):
     s = once(s, 'android:label="@string/morphe_custom_branding_name_custom"', 'android:label="@string/application_name"')
     s = once(s, "    </application>", PARADOX_COMPONENTS + "    </application>")
     # Renamed install permission: the MicroG sheet now links to the release page instead of installing.
-    s = once(s, "</manifest>", f'    <uses-permission android:name="{PKG}.permission.NO_INSTALLER"/>\n</manifest>')
+    # v10.26: the Summary button's AI apps must be visible to the app on Android 11+ (package visibility).
+    ai = "".join(f'        <package android:name="{p}"/>\n' for p in SUMMARY_APP_PACKAGES)
+    s = once(s, "</manifest>", f'    <uses-permission android:name="{PKG}.permission.NO_INSTALLER"/>\n    <queries>\n{ai}    </queries>\n</manifest>')
     return s
 
 def strings(s):

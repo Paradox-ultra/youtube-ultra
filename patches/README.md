@@ -46,4 +46,4 @@ was inserted above them; they change nothing else.
 ## v10.23 resources (`v1023_black.py`)
 
 - **Pitch black**: the dark theme's grey backgrounds and surfaces become pure black `#000000` (the `morphe_runtime_dark_theme_*` colours, plus every near-black neutral grey whose name says black/dark; alpha kept).
-- **App icon** (v10.24): a black rounded play-button badge with a white play triangle on white, drawn as shapes by `launcher_icon.py` (Pillow, no source picture) as an adaptive icon with a themed-icon layer, on every launcher entry in the manifest.
+- **App icon** (v10.26, back to v10.23's): the Paradox play-button artwork (`res/launcher/icon.jpg`) as an adaptive icon on black, drawn by `launcher_icon.py` (Pillow) at build time, on every launcher entry in the manifest. (v10.24 and v10.25 used a black badge on white.)

@@ -375,7 +375,7 @@ public final class ActionBarHook {
   }
 
   private static void onSummaryClick(Context ctx, String videoId) {
-    GeminiHandoff.openFromCurrentVideo(ctx, videoId);
+    SummaryHandoff.openFromCurrentVideo(ctx, videoId);
   }
 
   private static void onDislikeClick(Context ctx, ButtonState st) {
