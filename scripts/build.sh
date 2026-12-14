@@ -39,10 +39,10 @@ for diff in "$ROOT"/patches/smali/classes*.diff; do
   "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/$dex" -o "$W/app/$dex.dex"
 done
 python3 "$ROOT/patches/v1022_smali.py" "$W/smali/classes12" && python3 "$ROOT/patches/v1023_smali.py" "$W/smali/classes12" && "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/classes12" -o "$W/app/classes12.dex"
-# v10.24: Transcript/Summary rows in every video ⋮ menu (classes10 is already disassembled above)
+# v10.24: Transcript/Summary rows in every video ⋮ menu + SSL crash fix (classes2/10 are already disassembled above)
 "$JAVA" -jar "$DEPS/baksmali.jar" d "$W/app/classes9.dex" -o "$W/smali/classes9" --debug-info false
 python3 "$ROOT/patches/v1024_menu.py" "$W/smali"
-for dex in classes9 classes10; do "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/$dex" -o "$W/app/$dex.dex"; done
+for dex in classes2 classes9 classes10; do "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/$dex" -o "$W/app/$dex.dex"; done
 cp "$ROOT/build/module/classes.dex" "$W/app/classes13.dex"
 mkdir -p "$W/app/unknown"; cp -r "$ROOT/build/module/res/paradox" "$W/app/unknown/"
 
@@ -59,15 +59,19 @@ done
 
 echo "== 5/5 build, align, sign"
 "$JAVA" -jar "$DEPS/apktool.jar" b -j 4 -o "$W/unsigned.apk" "$W/app"
-"$BT/zipalign" -p -f 4 "$W/unsigned.apk" "$W/aligned.apk"
-if [ -n "${ULTRA_KEYSTORE:-}" ]; then
-  "$BT/apksigner" sign --ks "$ULTRA_KEYSTORE" --ks-key-alias "${ULTRA_KEY_ALIAS:?}" \
-    --ks-pass env:ULTRA_STORE_PASS --key-pass env:"$( [ -n "${ULTRA_KEY_PASS:-}" ] && echo ULTRA_KEY_PASS || echo ULTRA_STORE_PASS )" \
-    --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
-    --out "$OUT/YouTube_Ultra.apk" "$W/aligned.apk"
-  "$BT/apksigner" verify --print-certs "$OUT/YouTube_Ultra.apk" | head -3
-  echo "built $OUT/YouTube_Ultra.apk"
-else
-  mv "$W/aligned.apk" "$OUT/YouTube_Ultra-unsigned.apk"
-  echo "built $OUT/YouTube_Ultra-unsigned.apk (unsigned: set ULTRA_KEYSTORE etc. to sign)"
-fi
+# v10.24: one APK per CPU type: arm64-v8a (64-bit phones) and armeabi-v7a (32-bit phones)
+python3 "$ROOT/scripts/split_abi.py" "$W/unsigned.apk" "$W" split
+for abi in arm64-v8a armeabi-v7a; do
+  "$BT/zipalign" -p -f 4 "$W/split_$abi.apk" "$W/aligned_$abi.apk"
+  if [ -n "${ULTRA_KEYSTORE:-}" ]; then
+    "$BT/apksigner" sign --ks "$ULTRA_KEYSTORE" --ks-key-alias "${ULTRA_KEY_ALIAS:?}" \
+      --ks-pass env:ULTRA_STORE_PASS --key-pass env:"$( [ -n "${ULTRA_KEY_PASS:-}" ] && echo ULTRA_KEY_PASS || echo ULTRA_STORE_PASS )" \
+      --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+      --out "$OUT/YouTube_Ultra_$abi.apk" "$W/aligned_$abi.apk"
+    "$BT/apksigner" verify --print-certs "$OUT/YouTube_Ultra_$abi.apk" | head -3
+    echo "built $OUT/YouTube_Ultra_$abi.apk"
+  else
+    mv "$W/aligned_$abi.apk" "$OUT/YouTube_Ultra_$abi-unsigned.apk"
+    echo "built $OUT/YouTube_Ultra_$abi-unsigned.apk (unsigned: set ULTRA_KEYSTORE etc. to sign)"
+  fi
+done

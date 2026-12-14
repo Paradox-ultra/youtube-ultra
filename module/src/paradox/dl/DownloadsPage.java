@@ -33,19 +33,13 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
         final Bitmap g=got; h.post(() -> { if (f.equals(iv.getTag())) iv.setImageBitmap(g); }); } catch (Throwable t){ android.util.Log.w("ParadoxDL","thumb",t); } }); }
   static boolean active(Store.Item it){ return !it.status.equals("done"); }
   TextView header(String s){ Context c=getContext(); TextView t=Ui.medium(c,s,16,TXT); t.setPadding(Ui.dp(c,16),Ui.dp(c,12),Ui.dp(c,16),Ui.dp(c,6)); return t; }
-  /** v10.13: the two lists (queue, offline Watch later) one tap from Downloads. */
-  View shortcuts(final Context c){ LinearLayout r=new LinearLayout(c); r.setOrientation(LinearLayout.HORIZONTAL); r.setPadding(Ui.dp(c,16),Ui.dp(c,8),Ui.dp(c,16),Ui.dp(c,4)); QueueStore qs=QueueRun.store(c);
-    for (int k=0;k<2;k++) { final boolean later=k==1; int n=qs.size(later? QueueStore.LATER: QueueStore.QUEUE); TextView t=Ui.medium(c,(later? "Watch later": "Queue")+(n>0? "  "+n: ""),14,TXT); t.setGravity(Gravity.CENTER); t.setBackground(Ui.round(P.chip, Ui.dp(c,18), 0)); t.setPadding(Ui.dp(c,16),0,Ui.dp(c,16),0);
-      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,Ui.dp(c,36)); if (k==1) lp.leftMargin=Ui.dp(c,8); r.addView(t,lp);
-      t.setOnClickListener(v -> { Intent i=new Intent(c, QueueActivity.class).putExtra("list", later? QueueStore.LATER: QueueStore.QUEUE); if (!(c instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); }); }
-    return r; }
   /** Everything that decides which views the list has; a download's percent/speed/size is not part of it. */
-  String shape(List<Store.Item> all, Context c){ StringBuilder b=new StringBuilder(256); QueueStore qs=QueueRun.store(c); b.append(P.dark).append(qs.size(QueueStore.QUEUE)).append('/').append(qs.size(QueueStore.LATER)).append('\n');
+  String shape(List<Store.Item> all, Context c){ StringBuilder b=new StringBuilder(256); b.append(P.dark).append('\n');
     for (Store.Item it: all) b.append(it.id).append('|').append(it.status).append('|').append(it.title).append('|').append(it.label).append('|').append(it.thumb).append('|').append(it.channel).append('|').append(it.error).append('\n'); return b.toString(); }
   public void render(){ final Context c=getContext(); Ui.Pal np=Ui.pal(c); if (np.dark!=P.dark){ P=np; TXT=P.text; SUB=P.sub; setBackgroundColor(P.bg); } List<Store.Item> all=Store.all(c);
     String sh=shape(all,c);
     if (sh.equals(shape) && rows.size()>0) { for (Store.Item it: all) { RowRef r=rows.get(it.id); if (r==null) continue; String st=statusText(it); if (!st.contentEquals(r.status.getText())) r.status.setText(st); if (r.bar!=null) r.bar.setProgress(it.progress, running(it)); } return; }   // a progress tick: update in place, no rebuild (keeps the scroll position and an open ⋮ menu)
-    shape=sh; rows.clear(); final int sy=sv.getScrollY(); list.removeAllViews(); list.addView(shortcuts(c)); sv.post(() -> sv.scrollTo(0, sy));
+    shape=sh; rows.clear(); final int sy=sv.getScrollY(); list.removeAllViews(); sv.post(() -> sv.scrollTo(0, sy));
     if (all.isEmpty()){ LinearLayout e=new LinearLayout(c); e.setOrientation(LinearLayout.VERTICAL); e.setGravity(Gravity.CENTER_HORIZONTAL); e.setPadding(Ui.dp(c,24),Ui.dp(c,96),Ui.dp(c,24),0);
       FrameLayout ib=new FrameLayout(c); ib.setBackground(Ui.round(P.chip, Ui.dp(c,28), 0)); ImageView i=new ImageView(c); i.setImageDrawable(new Ui.Icon(Ui.I_DOWNLOAD,SUB)); ib.addView(i,new FrameLayout.LayoutParams(Ui.dp(c,40),Ui.dp(c,40),Gravity.CENTER)); e.addView(ib,new LinearLayout.LayoutParams(Ui.dp(c,88),Ui.dp(c,88)));
       TextView m=Ui.medium(c,"No downloads yet",20,TXT); m.setGravity(Gravity.CENTER); m.setPadding(0,Ui.dp(c,20),0,Ui.dp(c,6)); e.addView(m);

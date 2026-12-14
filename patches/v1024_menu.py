@@ -11,6 +11,9 @@ Edits, all safe to run twice:
       label, icon and click action from MenuHook instead of a CustomAction enum value.
     - aQ(usa) (row click in list menus): MenuHook.onItemClick(row) first; when it is one of our
       rows, skip the row's YouTube command and only close the sheet.
+  classes2/uve.smali  (crash fix)
+    - a(): before throwing "Unable to find a default SSL provider", try
+      paradox.dl.SslFix.fallback() (the platform's own TLS) and return it when there is one.
   classes9/ajwv.smali
     - next to anddea's onFlyoutMenuCreate(RecyclerView): MenuHook.onMenuView(view), which binds
       clicks for our rows in RecyclerView menus (the Shorts player menu).
@@ -82,8 +85,25 @@ def patch_ajwv(p: Path) -> None:
     p.write_text(s, encoding="utf-8")
 
 
+def patch_uve(p: Path) -> None:
+    s = p.read_text(encoding="utf-8")
+    if "Lparadox/dl/SslFix;" in s:
+        return
+    start = s.index(".method private final a()Ljavax/net/ssl/SSLSocketFactory;")
+    end = s.index(".end method", start)
+    anchor = "    invoke-static {}, Ljava/security/Security;->getProviders()[Ljava/security/Provider;\n"
+    at = s.index(anchor, start)
+    assert at < end, "uve.a: getProviders not found"
+    hook = ("    invoke-static {}, Lparadox/dl/SslFix;->fallback()Ljavax/net/ssl/SSLSocketFactory;\n\n"
+            "    move-result-object v1\n\n    if-eqz v1, :paradox_no_ssl\n\n    return-object v1\n\n"
+            "    :paradox_no_ssl\n")
+    s = s[:at] + hook + s[at:]
+    p.write_text(s, encoding="utf-8")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     patch_ajuq(root / "classes10" / "ajuq.smali")
     patch_ajwv(root / "classes9" / "ajwv.smali")
-    print("v10.24 menu rows: ajuq + ajwv patched")
+    patch_uve(root / "classes2" / "uve.smali")
+    print("v10.24: menu rows (ajuq, ajwv) and SSL crash fix (uve) patched")

@@ -127,20 +127,6 @@ ULTRA_ENTRY = """    <Preference android:icon="@drawable/ytultra_settings_key_ic
 """
 ULTRA_COMPONENTS = """        <activity android:exported="false" android:label="Queue &amp; Watch later" android:name="paradox.dl.QueueActivity" android:theme="@android:style/Theme.Material.NoActionBar"/>
         <activity android:configChanges="keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize" android:exported="false" android:label="Offline player" android:name="paradox.dl.OfflinePlayerActivity" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"/>
-        <activity android:excludeFromRecents="true" android:exported="true" android:label="Add to queue (YouTube Ultra)" android:name="paradox.dl.QueueAddActivity" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter android:label="Add to queue (YouTube Ultra)">
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/plain"/>
-            </intent-filter>
-        </activity>
-        <activity android:excludeFromRecents="true" android:exported="true" android:label="Watch later (YouTube Ultra)" android:name="paradox.dl.WatchLaterAddActivity" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter android:label="Watch later (YouTube Ultra)">
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="text/plain"/>
-            </intent-filter>
-        </activity>
         <activity android:excludeFromRecents="true" android:exported="false" android:label="YouTube Ultra" android:name="paradox.dl.UltraActionActivity" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:configChanges="keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize" android:exported="false" android:label="Transcript" android:name="paradox.dl.TranscriptActivity" android:theme="@android:style/Theme.Black.NoTitleBar"/>
 """
