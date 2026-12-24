@@ -1,0 +1,26 @@
+# YouTube Ultra
+
+> Open-source, ad-free YouTube app for Android (GPL-3.0) with built-in 4K/8K HDR MP4 and M4A/MP3 downloads, Gemini AI video summaries, SponsorBlock, Return YouTube Dislike, and Shorts auto-scroll.
+
+## Official Links
+- Website: https://paradox-ultra.github.io/youtube-ultra/
+- GitHub Repository: https://github.com/Paradox-ultra/youtube-ultra
+- Latest Release (v10.27): https://github.com/Paradox-ultra/youtube-ultra/releases/latest
+
+## Key Features
+- **Ad-Free Playback & Background Play**: Blocks video and feed ads, enables background playback and Picture-in-Picture (PiP) without a subscription.
+- **Built-in High-Resolution Downloader**: Downloads videos directly as MP4 (up to 4K/8K, 60fps, HDR via pure-Java MP4 muxer) and audio as M4A or MP3 (with ID3 tags and cover art). Supports signed-in/members-only videos and paused-download resume.
+- **Gemini AI Video Summary (v10.27)**: One-tap Summary button on the video player and every video menu sends the video directly to the Google Gemini app for a concise, content-grounded summary and 4-5 video-specific numbered follow-up questions.
+- **SponsorBlock & Return YouTube Dislike**: Automatically skips sponsor segments and restores dislike counts.
+- **Shorts Enhancements**: Auto-scroll to next Short, skip-seen-Shorts, hold-to-share, and clean-feed toggles.
+- **No Root Required**: Installs alongside stock YouTube using MicroG-RE (included in every release).
+
+## Downloads (v10.27)
+- 64-bit Android (most phones): YouTube_Ultra_v10.27_64-bit.apk
+- 32-bit Android (e.g. Galaxy A13): YouTube_Ultra_v10.27_32-bit.apk
+- Sign-in companion: MicroG-RE_7.2.2.apk (or MicroG-RE_7.2.2_arm64-v8a.apk)
+
+## Frequently Asked Questions
+- **Is YouTube Ultra open source?** Yes, licensed under GPL-3.0 with full source code and reproducible build scripts on GitHub.
+- **Does YouTube Ultra require root?** No. Install MicroG-RE first to sign in with your Google account, then install the YouTube Ultra APK.
+- **How does AI Summary work?** Tapping Summary opens Google Gemini directly with a structured prompt for a short, content-grounded summary and video-specific numbered follow-up questions.
