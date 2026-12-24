@@ -1,3 +1,0 @@
-User-agent: *
-Allow: /
-Sitemap: https://paradox-ultra.github.io/youtube-ultra/sitemap.xml
