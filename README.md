@@ -18,6 +18,7 @@
 
 ## Features
 
+- **Gemini AI video summary & Transcript** (v10.23–v10.27): tap **Summary** on any video or in its ⋮ menu to open Google Gemini directly with a structured prompt for a concise, content-grounded summary and 4–5 video-specific numbered follow-up questions. Tap **Transcript** to read or search captions directly inside the app.
 - **No ads**: no video ads and no feed ads.
 - **Downloads**: download any video in any quality it was uploaded in, from 144p up to 4K (and 8K / HDR when the video has them), or audio only. Videos are saved as real **MP4** files and audio as real **MP3** files (v10.9). Fast multi-connection downloads that keep full speed in the background or with the screen off, and paused downloads resume where they stopped. Finished files show up in your Gallery or Music. There's an In progress / Downloaded list inside YouTube's Downloads tab.
 - **Shorts auto scroll**: in the Shorts ⋮ menu, turn on "Auto scroll" and the next Short plays when one ends. Turn it off and Shorts loop like normal. Your choice is saved.
@@ -109,3 +110,9 @@ YouTube Ultra © 2026 Chinmay Shastry, licensed under the [GNU GPL v3.0](LICENSE
 Credits: [anddea/revanced-patches](https://github.com/anddea/revanced-patches), [Morphe](https://github.com/MorpheApp), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor), [LAME](https://lame.sourceforge.io) (MP3 encoder, LGPL), [MicroG RE](https://github.com/MorpheApp/MicroG-RE), jsoup, Mozilla Rhino, Protocol Buffers. Full list in [NOTICE](NOTICE).
 
 YouTube Ultra isn't affiliated with or endorsed by Google or YouTube. YouTube is a trademark of Google LLC. MicroG RE is a separate app by its own developers. It's provided here unchanged from its official release.
+
+## FAQ
+
+- **What is YouTube Ultra?** An open-source (GPL-3.0), ad-free YouTube app for Android with built-in 4K/8K HDR MP4 and M4A/MP3 downloads, Gemini AI video summaries, SponsorBlock, Return YouTube Dislike, and Shorts auto-scroll.
+- **Does it require root?** No. Install MicroG-RE (attached to every release) to sign in with your Google account, then install the YouTube Ultra APK.
+- **Which APK should I download?** Use \YouTube_Ultra_v10.27_64-bit.apk\ for most modern Android phones, or \YouTube_Ultra_v10.27_32-bit.apk\ for 32-bit devices such as the Galaxy A13.
