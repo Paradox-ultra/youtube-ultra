@@ -53,9 +53,8 @@ PARADOX_COMPONENTS = """        <activity android:configChanges="keyboardHidden|
         <service android:exported="false" android:foregroundServiceType="dataSync" android:name="paradox.dl.DownloadService"/>
 """
 
-# v10.26: keep in step with module/src/paradox/dl/SummaryApps.java
-SUMMARY_APP_PACKAGES = ("com.google.android.apps.bard", "com.openai.chatgpt", "com.anthropic.claude", "ai.perplexity.app.android",
-                        "com.microsoft.copilot", "ai.x.grok", "com.deepseek.chat", "com.facebook.stella")
+# Gemini must be visible to the app on Android 11+ (package visibility).
+SUMMARY_APP_PACKAGES = ("com.google.android.apps.bard",)
 
 def manifest(s):
     # The intro screen becomes the only launcher entry (it opens YouTube's home after 2 s).
@@ -82,6 +81,7 @@ def strings(s):
         '    <string name="ytultra_show_transcript_button_title">Show Transcript button</string>\n'
         '    <string name="ytultra_show_summary_button_title">Show Summary button</string>\n'
         '    <string name="ytultra_prompt_copied_gemini">Prompt copied, paste it into Gemini</string>\n'
+        '    <string name="ytultra_gemini_required">Google Gemini app is required for summaries. Please install or enable Gemini and try again.</string>\n'
         '    <string name="ytultra_no_video_id">No active video found</string>\n'
         '    <string name="ytultra_transcript_with_timestamps">With timestamps</string>\n'
         '    <string name="ytultra_transcript_without_timestamps">Without timestamps</string>\n'
