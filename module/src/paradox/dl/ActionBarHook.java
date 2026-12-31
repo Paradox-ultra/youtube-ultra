@@ -227,13 +227,15 @@ public final class ActionBarHook {
     return wrapper;
   }
 
+  private static final Paint sMeasurePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+  private static final Typeface sMediumTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
   public static void measureButtonView(Context context, int kind, String videoId, int widthSpec, int heightSpec, int[] outSize) {
     if (context == null) {
       outSize[0] = 0;
       outSize[1] = 0;
       return;
     }
-    boolean dark = Ui.dark(context);
     String text = resolveLabel(context, kind, videoId, false);
     int iconDp = 18;
     int gapDp = 6;
@@ -241,17 +243,14 @@ public final class ActionBarHook {
     int padEnd = dp(context, 8);
     int padV = dp(context, 6);
 
-    TextView tv = new TextView(context);
-    tv.setSingleLine(true);
-    tv.setIncludeFontPadding(false);
-    tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-    tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-    tv.setText(text);
-    tv.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-
-    int textW = tv.getMeasuredWidth();
-    int textH = tv.getMeasuredHeight();
+    int textW, textH;
+    synchronized (sMeasurePaint) {
+      sMeasurePaint.setTypeface(sMediumTypeface);
+      sMeasurePaint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, context.getResources().getDisplayMetrics()));
+      textW = (int) Math.ceil(sMeasurePaint.measureText(text));
+      Paint.FontMetrics fm = sMeasurePaint.getFontMetrics();
+      textH = (int) Math.ceil(fm.descent - fm.ascent);
+    }
     int iconPx = dp(context, iconDp);
     int contentW = padH + iconPx + dp(context, gapDp) + textW + padH;
     int pillH = Math.max(dp(context, 32), Math.max(iconPx, textH) + padV * 2);
@@ -531,12 +530,16 @@ public final class ActionBarHook {
     }
   }
 
+  private static int sTagIdCache = -1;
   private static void hideSegmentedDislikeNow(String videoId, boolean hideDislike) {
     try {
       Activity a = Ultra.activity();
       if (a == null || a.getWindow() == null) return;
       if (!isPortraitWatchMode()) return;
-      int tagId = a.getResources().getIdentifier("elements_accessibility_view_tag_id", "id", a.getPackageName());
+      if (sTagIdCache < 0) {
+        sTagIdCache = a.getResources().getIdentifier("elements_accessibility_view_tag_id", "id", a.getPackageName());
+      }
+      int tagId = sTagIdCache;
       if (tagId == 0) return;
 
       View root = a.getWindow().getDecorView();
@@ -599,13 +602,23 @@ public final class ActionBarHook {
     }
   }
 
+  private static boolean hasTaggedView(ViewGroup g, int tagId, String needle) {
+    int count = g.getChildCount();
+    for (int i = 0; i < count; i++) {
+      View c = g.getChildAt(i);
+      if (c == null) continue;
+      Object t = c.getTag(tagId);
+      if (t != null && t.toString().contains(needle)) return true;
+      if (c instanceof ViewGroup && hasTaggedView((ViewGroup) c, tagId, needle)) return true;
+    }
+    return false;
+  }
+
   private static ViewGroup findSegmentedContainer(View dislikeView, int tagId) {
     ViewParent p = dislikeView.getParent();
     for (int depth = 0; p instanceof ViewGroup && depth < 4; depth++) {
       ViewGroup vg = (ViewGroup) p;
-      List<View> likes = new ArrayList<>();
-      collectTaggedViews(vg, tagId, "id.video.like", likes);
-      if (!likes.isEmpty()) {
+      if (hasTaggedView(vg, tagId, "id.video.like")) {
         return vg;
       }
       p = vg.getParent();

@@ -5,13 +5,14 @@ import java.lang.reflect.*;
  *  that carry the signatures read from the extension's smali. */
 public final class Probe {
   private static Method mCur, mOpen, mVid;
+  private static boolean sShortsLookupDone, sVidLookupDone, sPanelLookupDone;
   /** ShortsPlayerState.getCurrent().isOpen() — false when unknown. */
-  public static boolean shortsOpen(){ try { if (mCur==null) { Class<?> k=Class.forName("app.morphe.extension.youtube.shared.ShortsPlayerState"); mCur=k.getMethod("getCurrent"); mOpen=k.getMethod("isOpen"); } Object s=mCur.invoke(null); return s!=null && (Boolean)mOpen.invoke(s); } catch (Throwable t){ return false; } }
+  public static boolean shortsOpen(){ try { if (!sShortsLookupDone) { sShortsLookupDone=true; Class<?> k=Class.forName("app.morphe.extension.youtube.shared.ShortsPlayerState"); mCur=k.getMethod("getCurrent"); mOpen=k.getMethod("isOpen"); } if (mCur==null || mOpen==null) return false; Object s=mCur.invoke(null); return s!=null && (Boolean)mOpen.invoke(s); } catch (Throwable t){ return false; } }
   private static Method mPanel;
   /** EngagementPanel.isOpen(): a comments / description / chapters panel is up - false when unknown. */
-  public static boolean panelOpen(){ try { if (mPanel==null) mPanel=Class.forName("app.morphe.extension.youtube.shared.EngagementPanel").getMethod("isOpen"); return Boolean.TRUE.equals(mPanel.invoke(null)); } catch (Throwable t){ return false; } }
+  public static boolean panelOpen(){ try { if (!sPanelLookupDone) { sPanelLookupDone=true; mPanel=Class.forName("app.morphe.extension.youtube.shared.EngagementPanel").getMethod("isOpen"); } if (mPanel==null) return false; return Boolean.TRUE.equals(mPanel.invoke(null)); } catch (Throwable t){ return false; } }
   /** VideoInformation.getVideoId() — null when unknown. */
-  public static String videoId(){ try { if (mVid==null) mVid=Class.forName("app.morphe.extension.youtube.shared.VideoInformation").getMethod("getVideoId"); Object o=mVid.invoke(null); return o==null? null: o.toString(); } catch (Throwable t){ return null; } }
+  public static String videoId(){ try { if (!sVidLookupDone) { sVidLookupDone=true; mVid=Class.forName("app.morphe.extension.youtube.shared.VideoInformation").getMethod("getVideoId"); } if (mVid==null) return null; Object o=mVid.invoke(null); return o==null? null: o.toString(); } catch (Throwable t){ return null; } }
   /** Registers a Kotlin Function1 observer on VideoState.getOnChange() that runs onEnded when the new state is ENDED. Throws if the extension differs. */
   public static void observeVideoEnded(ClassLoader cl, final Runnable onEnded) throws Exception {
     Class<?> vs=Class.forName("app.morphe.extension.youtube.shared.VideoState"); Object ev=vs.getMethod("getOnChange").invoke(null);

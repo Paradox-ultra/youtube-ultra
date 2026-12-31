@@ -31,7 +31,12 @@ public final class TranscriptRepo {
   private static final String TAG = "ParadoxTranscript";
   private static volatile boolean sDebugLog = false;
 
-  private static final ExecutorService EXEC = Executors.newCachedThreadPool();
+  private static final ExecutorService EXEC = Executors.newFixedThreadPool(3, r -> {
+    Thread t = new Thread(r, "paradox-transcript");
+    t.setDaemon(true);
+    return t;
+  });
+  private static final Map<String, List<Callback>> INFLIGHT = new java.util.HashMap<>();
   private static final int MAX_CACHE = 24;
   private static final Map<String, Result> CACHE =
       Collections.synchronizedMap(
@@ -166,17 +171,23 @@ public final class TranscriptRepo {
             c.setRequestProperty("User-Agent", Net.UA);
           }
           int code = c.getResponseCode();
-          InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
           String body = "";
-          if (in != null) {
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-            in.close();
-            body = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+          try {
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (in != null) {
+              try {
+                ByteArrayOutputStream bo = new ByteArrayOutputStream(8192);
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                body = new String(bo.toByteArray(), StandardCharsets.UTF_8);
+              } finally {
+                in.close();
+              }
+            }
+          } finally {
+            c.disconnect();
           }
-          c.disconnect();
           if (code < 200 || code >= 300) {
             throw new IOException("HTTP " + code);
           }
@@ -214,12 +225,38 @@ public final class TranscriptRepo {
       }
     }
 
+    final String inflightKey = preferredTrack == null ? vid : (vid + "|" + preferredTrack.url);
+    boolean shouldStart = false;
+    synchronized (INFLIGHT) {
+      List<Callback> waitList = INFLIGHT.get(inflightKey);
+      if (waitList == null) {
+        waitList = new ArrayList<>();
+        INFLIGHT.put(inflightKey, waitList);
+        shouldStart = true;
+      }
+      waitList.add(cb);
+    }
+    if (!shouldStart) return;
+
     EXEC.execute(() -> {
-      Result res = loadBlocking(vid, preferredTrack);
+      Result res;
+      try {
+        res = loadBlocking(vid, preferredTrack);
+      } catch (Throwable t) {
+        res = Result.error(vid, String.valueOf(t.getMessage()));
+      }
       if (res.status != Status.ERROR && preferredTrack == null) {
         CACHE.put(vid, res);
       }
-      cb.onResult(res);
+      List<Callback> cbs;
+      synchronized (INFLIGHT) {
+        cbs = INFLIGHT.remove(inflightKey);
+      }
+      if (cbs != null) {
+        for (Callback waiter : cbs) {
+          try { waiter.onResult(res); } catch (Throwable ignored) {}
+        }
+      }
     });
   }
 

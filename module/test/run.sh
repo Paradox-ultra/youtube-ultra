@@ -24,4 +24,5 @@ java -Dfile.encoding=UTF-8 -cp "$OUT:$CP:$AJ" paradox.dl.EngineTest
 java -Dfile.encoding=UTF-8 -cp "$OUT:$CP:$AJ" paradox.dl.SampleReaderTest
 java -Dfile.encoding=UTF-8 -cp "$OUT:$CP:$AJ" paradox.dl.SummaryTest
 java -Dfile.encoding=UTF-8 -cp "$OUT:$CP:$AJ" paradox.dl.TranscriptTest
+java -Dfile.encoding=UTF-8 -cp "$OUT:$CP:$AJ" paradox.dl.PerfReliabilityTest
 if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then bash "$ROOT/module/test/mp3.sh"; bash "$ROOT/module/test/containers.sh"; bash "$ROOT/module/test/muxer.sh"; else echo "mp3.sh skipped (no ffmpeg)"; fi

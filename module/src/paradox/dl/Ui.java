@@ -12,8 +12,9 @@ public final class Ui {
   public static boolean dark(Context c){ Boolean yt=ytDark(); boolean sys=systemDark(c); boolean d= yt!=null? yt: sys;
     String why="theme: youtube="+yt+" system="+sys+" -> "+(d?"dark":"light"); if (!why.equals(lastTheme)){ lastTheme=why; android.util.Log.i("ParadoxDL",why); } return d; }
   static volatile String lastTheme;
-  static Boolean ytDark(){ try { java.lang.reflect.Field f=Class.forName("app.morphe.extension.shared.utils.BaseThemeUtils").getDeclaredField("isDarkModeEnabled"); f.setAccessible(true);
-      Object v=f.get(null); return v instanceof Boolean? (Boolean)v: null; } catch (Throwable t) { return null; } }
+  private static java.lang.reflect.Field sYtDarkField; private static boolean sYtDarkLookedUp;
+  static Boolean ytDark(){ try { if (!sYtDarkLookedUp) { sYtDarkLookedUp=true; java.lang.reflect.Field f=Class.forName("app.morphe.extension.shared.utils.BaseThemeUtils").getDeclaredField("isDarkModeEnabled"); f.setAccessible(true); sYtDarkField=f; }
+      if (sYtDarkField==null) return null; Object v=sYtDarkField.get(null); return v instanceof Boolean? (Boolean)v: null; } catch (Throwable t) { return null; } }
   static boolean systemDark(Context c){ int NM=android.content.res.Configuration.UI_MODE_NIGHT_MASK, YES=android.content.res.Configuration.UI_MODE_NIGHT_YES;
     try { android.app.UiModeManager um=(android.app.UiModeManager)c.getApplicationContext().getSystemService(Context.UI_MODE_SERVICE);
       if (um!=null){ int m=um.getNightMode(); if (m==android.app.UiModeManager.MODE_NIGHT_YES) return true; if (m==android.app.UiModeManager.MODE_NIGHT_NO) return (android.content.res.Resources.getSystem().getConfiguration().uiMode & NM)==YES; } } catch (Throwable t) {}
@@ -104,13 +105,16 @@ public final class Ui {
       if (k>0.001f){ float kr=Math.max(0f,k); pa.setStyle(Paint.Style.FILL); pa.setColor(p.text); c.drawCircle(cx,cy,(r+dp(getContext(),1))*Math.min(kr,1.15f),pa);
         int s=(int)(r*1.25f*Math.min(1f,kr)); check.setBounds((int)cx-s,(int)cy-s,(int)cx+s,(int)cy+s); check.setAlpha((int)(255*Math.min(1f,kr))); check.draw(c); } } }
 
-  /** Skeleton bar with a moving shine (sizes / qualities while the video loads). */
+  /** Skeleton bar with a moving shine (sizes / qualities while the video loads). Reuses LinearGradient + Matrix per band width. */
   public static final class Shimmer extends View { final Pal p; final Paint base=new Paint(Paint.ANTI_ALIAS_FLAG), hi=new Paint(Paint.ANTI_ALIAS_FLAG); final RectF rf=new RectF();
+    final int[] loc=new int[2]; LinearGradient grad; float gradBand=-1; final Matrix mx=new Matrix();
     public Shimmer(Context c, Pal p){ super(c); this.p=p; base.setColor(p.shimmerBase); }
     @Override protected void onDraw(Canvas c){ float w=getWidth(), h=getHeight(), r=h/2f; rf.set(0,0,w,h); c.drawRoundRect(rf,r,r,base);
-      int[] loc=new int[2]; getLocationOnScreen(loc); float sw=getResources().getDisplayMetrics().widthPixels, band=sw*0.45f;
+      if (!isShown()) return;
+      getLocationOnScreen(loc); float sw=getResources().getDisplayMetrics().widthPixels, band=sw*0.45f;
+      if (grad==null || band!=gradBand){ grad=new LinearGradient(0,0,band,0,new int[]{0x00FFFFFF & p.shimmerHi, p.shimmerHi, 0x00FFFFFF & p.shimmerHi},null,Shader.TileMode.CLAMP); gradBand=band; hi.setShader(grad); }
       float ph=(SystemClock.uptimeMillis()%1400)/1400f; float x=-band+ph*(sw+2*band)-loc[0];
-      hi.setShader(new LinearGradient(x,0,x+band,0,new int[]{0x00FFFFFF & p.shimmerHi, p.shimmerHi, 0x00FFFFFF & p.shimmerHi},null,Shader.TileMode.CLAMP)); c.drawRoundRect(rf,r,r,hi);
+      mx.setTranslate(x,0); grad.setLocalMatrix(mx); c.drawRoundRect(rf,r,r,hi);
       postInvalidateOnAnimation(); } }
 
   /** Rounded progress bar with an animated sheen sweeping across the filled part while downloading. */

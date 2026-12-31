@@ -18,15 +18,23 @@ public final class Net extends Downloader {
   }
   @Override public Response execute(Request r) throws IOException, org.schabi.newpipe.extractor.exceptions.ReCaptchaException {
     HttpURLConnection c=(HttpURLConnection)new URL(r.url()).openConnection();
-    c.setRequestMethod(r.httpMethod()); c.setConnectTimeout(15000); c.setReadTimeout(30000);
-    c.setRequestProperty("User-Agent", UA);
-    for (Map.Entry<String,List<String>> e: r.headers().entrySet()) for (String v: e.getValue()) c.addRequestProperty(e.getKey(), v);
-    byte[] d=r.dataToSend(); if (d!=null){ c.setDoOutput(true); OutputStream o=c.getOutputStream(); o.write(d); o.close(); }
-    int code=c.getResponseCode();
-    if (code==429) throw new org.schabi.newpipe.extractor.exceptions.ReCaptchaException("rate limited", r.url());
-    InputStream in= code>=400? c.getErrorStream(): c.getInputStream();
-    String body=""; if (in!=null){ ByteArrayOutputStream bo=new ByteArrayOutputStream(); byte[] b=new byte[16384]; int n; while((n=in.read(b))>0) bo.write(b,0,n); in.close(); body=bo.toString("UTF-8"); }
-    Map<String,List<String>> h=new HashMap<>(); for (Map.Entry<String,List<String>> e: c.getHeaderFields().entrySet()) if (e.getKey()!=null) h.put(e.getKey(), e.getValue());
-    return new Response(code, c.getResponseMessage(), h, body, c.getURL().toString());
+    try {
+      c.setRequestMethod(r.httpMethod()); c.setConnectTimeout(15000); c.setReadTimeout(30000);
+      c.setRequestProperty("User-Agent", UA);
+      for (Map.Entry<String,List<String>> e: r.headers().entrySet()) for (String v: e.getValue()) c.addRequestProperty(e.getKey(), v);
+      byte[] d=r.dataToSend(); if (d!=null){ c.setDoOutput(true); OutputStream o=c.getOutputStream(); try { o.write(d); } finally { o.close(); } }
+      int code=c.getResponseCode();
+      if (code==429) throw new org.schabi.newpipe.extractor.exceptions.ReCaptchaException("rate limited", r.url());
+      InputStream in= code>=400? c.getErrorStream(): c.getInputStream();
+      String body="";
+      if (in!=null){
+        try { ByteArrayOutputStream bo=new ByteArrayOutputStream(8192); byte[] b=new byte[16384]; int n; while((n=in.read(b))>0) bo.write(b,0,n); body=bo.toString("UTF-8"); }
+        finally { in.close(); }
+      }
+      Map<String,List<String>> h=new HashMap<>(); for (Map.Entry<String,List<String>> e: c.getHeaderFields().entrySet()) if (e.getKey()!=null) h.put(e.getKey(), e.getValue());
+      return new Response(code, c.getResponseMessage(), h, body, c.getURL().toString());
+    } finally {
+      try { c.disconnect(); } catch (Throwable ignore){}
+    }
   }
 }

@@ -252,11 +252,15 @@ public final class MenuHook {
     return best != null ? best : top(all);
   }
 
+  private static final java.util.regex.Pattern BASE64_PAT =
+      java.util.regex.Pattern.compile("[A-Za-z0-9_\\-+/]{16,}={0,2}");
+  private static final Map<String, Bitmap> ICON_CACHE = new LinkedHashMap<>();
+
   /** Ids inside base64url runs (share and playlist commands carry the id that way). */
   static List<String> base64Ids(byte[] b) {
     List<String> out = new ArrayList<>();
     String text = new String(b, java.nio.charset.StandardCharsets.ISO_8859_1).replace("%3D", "=").replace("%253D", "=");
-    java.util.regex.Matcher m = java.util.regex.Pattern.compile("[A-Za-z0-9_\\-+/]{16,}={0,2}").matcher(text);
+    java.util.regex.Matcher m = BASE64_PAT.matcher(text);
     while (m.find()) {
       try {
         byte[] d = android.util.Base64.decode(m.group(), android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
@@ -414,10 +418,19 @@ public final class MenuHook {
 
   private static Drawable icon(Context ctx, int kind, int color) {
     int px = Math.round(24 * ctx.getResources().getDisplayMetrics().density);
-    Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-    Drawable d = new ActionBarHook.ActionIcon(kind, color, false);
-    d.setBounds(0, 0, px, px);
-    d.draw(new Canvas(bmp));
+    String key = kind + ":" + color + ":" + px;
+    Bitmap bmp;
+    synchronized (ICON_CACHE) {
+      bmp = ICON_CACHE.get(key);
+      if (bmp == null || bmp.isRecycled()) {
+        bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        Drawable d = new ActionBarHook.ActionIcon(kind, color, false);
+        d.setBounds(0, 0, px, px);
+        d.draw(new Canvas(bmp));
+        if (ICON_CACHE.size() > 16) ICON_CACHE.clear();
+        ICON_CACHE.put(key, bmp);
+      }
+    }
     return new BitmapDrawable(ctx.getResources(), bmp);
   }
 }

@@ -51,10 +51,29 @@ public final class Resolve {
 
   /** Speed: the Download sheet has just resolved this video when the download service asks again a second later; reuse that answer for a short while
    *  (googlevideo links stay valid for hours) instead of running every route a second time. A refresh after HTTP 403 always resolves fresh. */
-  static final long CACHE_MS=4*60*1000; static final Map<String,Object[]> CACHE=new HashMap<>();
-  public static StreamInfo info(String url) throws Exception { String k=cacheKey(url);
+  static final long CACHE_MS=4*60*1000;
+  static final Map<String,Object[]> CACHE=new LinkedHashMap<String,Object[]>(32, 0.75f, true){
+    @Override protected boolean removeEldestEntry(Map.Entry<String,Object[]> e){ return size()>32; }
+  };
+  static final java.util.concurrent.ConcurrentHashMap<String,Object> INFLIGHT=new java.util.concurrent.ConcurrentHashMap<>();
+  public static StreamInfo info(String url) throws Exception {
+    String k=cacheKey(url);
     synchronized(CACHE){ Object[] e=CACHE.get(k); if (e!=null && (System.nanoTime()/1000000L)-(Long)e[0]<CACHE_MS) return (StreamInfo)e[1]; }
-    StreamInfo si=info(url, null); synchronized(CACHE){ if (CACHE.size()>16) CACHE.clear(); CACHE.put(k, new Object[]{(System.nanoTime()/1000000L), si}); } return si; }
+    Object mine=new Object();
+    Object existing=INFLIGHT.putIfAbsent(k, mine);
+    Object lock= existing!=null? existing: mine;
+    synchronized(lock){
+      synchronized(CACHE){ Object[] e=CACHE.get(k); if (e!=null && (System.nanoTime()/1000000L)-(Long)e[0]<CACHE_MS) return (StreamInfo)e[1]; }
+      if (existing!=null) return info(url, null);
+      try {
+        StreamInfo si=info(url, null);
+        synchronized(CACHE){ CACHE.put(k, new Object[]{(System.nanoTime()/1000000L), si}); }
+        return si;
+      } finally {
+        INFLIGHT.remove(k, mine);
+      }
+    }
+  }
   static String cacheKey(String url){ String id=null; try { id=videoId(url); } catch (Throwable t){} return (id!=null? id: String.valueOf(url))+"|"+(Account.headers()==null? "anon": "acct"); }
   static void forget(String url){ synchronized(CACHE){ CACHE.remove(cacheKey(url)); } }
   /** failedUrl: a stream link that just stopped working (refresh after HTTP 403): the route that gave it is skipped. */
@@ -150,9 +169,18 @@ public final class Resolve {
 
   static final Pattern BARE_ID=Pattern.compile("^[A-Za-z0-9_-]{11}$");
   static final Pattern ID_IN_URL=Pattern.compile("(?:[?&#](?:v|vi|video_id)=|/shorts/|youtu\\.be/|/embed/|/live/|/v/|/e/|/watch/|vnd\\.youtube:(?://)?)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])");
+  static boolean isBareId(String s){
+    if (s.length()!=11) return false;
+    for (int i=0;i<11;i++){
+      char c=s.charAt(i);
+      if (!((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') || c=='-' || c=='_')) return false;
+    }
+    return true;
+  }
   /** Video id from any YouTube link: watch?v=, youtu.be/, /shorts/, /live/, /embed/, music.youtube, m.youtube, a bare id. */
   public static String videoId(String url){
-    if (url==null) return null; String s=url.trim(); if (BARE_ID.matcher(s).matches()) return s;
+    if (url==null) return null; String s=url.trim();
+    if (isBareId(s)) return s;
     Matcher m=ID_IN_URL.matcher(s); if (m.find()) return m.group(1);
     try { return YoutubeStreamLinkHandlerFactory.getInstance().getId(s); } catch (Throwable t){ return null; } }
 

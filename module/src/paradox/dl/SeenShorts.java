@@ -33,9 +33,18 @@ public final class SeenShorts {
     if (seen.contains(id) && !marked && streak>0 && now-lastSkipAt>=SETTLE_MS && streak<MAX_STREAK && tries(id)<2) { streak++; tries.put(id, tries(id)+1); lastSkipAt=now; return Act.SKIP; }
     return Act.NONE; }
   private int tries(String id){ Integer n=tries.get(id); return n==null? 0: n; }
+  static boolean validLine(String l){
+    int len=l.length();
+    if (len<6 || len>20) return false;
+    for (int i=0;i<len;i++){
+      char c=l.charAt(i);
+      if (!((c>='a' && c<='z') || (c>='A' && c<='Z') || (c>='0' && c<='9') || c=='-' || c=='_')) return false;
+    }
+    return true;
+  }
   // ---- persistence: one id per line, newest last; atomic write with a .bak ----
-  public synchronized void load(File f, File bak){ for (File x: new File[]{f,bak}) { try { if (!x.exists()) continue; BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(x),"UTF-8")); try { String l; List<String> got=new ArrayList<>(); while ((l=r.readLine())!=null) { l=l.trim(); if (l.matches("[A-Za-z0-9_-]{6,20}")) got.add(l); } seen.clear(); seen.addAll(got); dirty=false; return; } finally { r.close(); } } catch (Exception e){} } }
-  public synchronized boolean save(File f, File bak, File tmp){ try { StringBuilder b=new StringBuilder(); for (String s: seen) b.append(s).append('\n');
+  public synchronized void load(File f, File bak){ for (File x: new File[]{f,bak}) { try { if (!x.exists()) continue; BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(x),"UTF-8"), 16384); try { String l; List<String> got=new ArrayList<>(256); while ((l=r.readLine())!=null) { l=l.trim(); if (validLine(l)) got.add(l); } seen.clear(); seen.addAll(got); dirty=false; return; } finally { r.close(); } } catch (Exception e){} } }
+  public synchronized boolean save(File f, File bak, File tmp){ try { StringBuilder b=new StringBuilder(seen.size()*12); for (String s: seen) b.append(s).append('\n');
       FileOutputStream o=new FileOutputStream(tmp); try { o.write(b.toString().getBytes("UTF-8")); o.flush(); o.getFD().sync(); } finally { o.close(); }
       if (f.exists() && f.length()>0) { try { QueueStore.copy(f,bak); } catch (Exception e){} }
       if (!tmp.renameTo(f)) { QueueStore.copy(tmp,f); tmp.delete(); } dirty=false; return true; } catch (Exception e){ return false; } }

@@ -43,6 +43,10 @@ python3 "$ROOT/patches/v1022_smali.py" "$W/smali/classes12" && python3 "$ROOT/pa
 "$JAVA" -jar "$DEPS/baksmali.jar" d "$W/app/classes9.dex" -o "$W/smali/classes9" --debug-info false
 python3 "$ROOT/patches/v1024_menu.py" "$W/smali"
 for dex in classes2 classes9 classes10; do "$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/$dex" -o "$W/app/$dex.dex"; done
+# v10.27: prevent Llzf.c() from leaving menu rows stuck on "Loading downloads state…" (0x7f14071f)
+"$JAVA" -jar "$DEPS/baksmali.jar" d "$W/app/classes4.dex" -o "$W/smali/classes4" --debug-info false
+python3 "$ROOT/patches/v1027_offline_placeholder.py" "$W/smali/classes4"
+"$JAVA" -jar "$DEPS/smali.jar" a -a 26 "$W/smali/classes4" -o "$W/app/classes4.dex"
 cp "$ROOT/build/module/classes.dex" "$W/app/classes13.dex"
 mkdir -p "$W/app/unknown"; cp -r "$ROOT/build/module/res/paradox" "$W/app/unknown/"
 

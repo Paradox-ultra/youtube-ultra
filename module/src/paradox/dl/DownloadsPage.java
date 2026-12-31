@@ -9,9 +9,11 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
    *  main thread and never let go of any (hundreds of downloads = hundreds of MB, then an out-of-memory crash). */
   static final android.util.LruCache<String,Bitmap> THUMBS=new android.util.LruCache<String,Bitmap>(12*1024*1024){ @Override protected int sizeOf(String k, Bitmap b){ return b.getByteCount(); } };
   static final java.util.concurrent.ExecutorService DECODE=java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"paradox-thumbs"); t.setPriority(Thread.MIN_PRIORITY); t.setDaemon(true); return t; });
+  static final java.util.concurrent.ExecutorService ADOPT=java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t=new Thread(r,"paradox-adopt"); t.setPriority(Thread.MIN_PRIORITY); t.setDaemon(true); return t; });
+  private static final long LOAD_TIMEOUT_MS=6000L;
   /** Rows on screen by item id: a progress tick updates their text and bar in place instead of rebuilding the whole list. */
   static final class RowRef { TextView status; Ui.SheenBar bar; }
-  final Map<String,RowRef> rows=new HashMap<>(); String shape;
+  final Map<String,RowRef> rows=new HashMap<>(); String shape; long lastVersion=-1; int loadSeq; boolean loadingList;
   public DownloadsPage(Context c, boolean embedded){ super(c); this.embedded=embedded; P=Ui.pal(c); TXT=P.text; SUB=P.sub;
     setBackgroundColor(P.bg);
     sv=new ScrollView(c); sv.setClipToPadding(false); sv.setFillViewport(true); list=new LinearLayout(c); list.setOrientation(LinearLayout.VERTICAL); list.setPadding(0,Ui.dp(c,4),0,Ui.dp(c,16)); sv.addView(list, new FrameLayout.LayoutParams(-1,-2));
@@ -22,10 +24,40 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
   @Override protected void onAttachedToWindow(){ super.onAttachedToWindow(); start(); }
   @Override protected void onDetachedFromWindow(){ stop(); super.onDetachedFromWindow(); }
   @Override protected void onWindowVisibilityChanged(int v){ super.onWindowVisibilityChanged(v); if (v==VISIBLE && isAttachedToWindow()) { start(); render(); } }
-  void start(){ if (live) return; live=true; Store.listen(this); render();
-    final Context ac=getContext().getApplicationContext(); new Thread(new Runnable(){ public void run(){ if (Store.adoptSaved(ac)) Store.notifyChanged(); } }, "paradox-adopt").start(); }   // v10.12: files saved in Movies/Music/YouTube Ultra always show up here
-  void stop(){ if (!live) return; live=false; Store.unlisten(this); }
-  @Override public void changed(){ h.post(() -> { if (pending) return; pending=true; h.postDelayed(() -> { pending=false; if (live) render(); }, 300); }); }   // called from download threads: touch state on the main thread only
+  void start(){ if (live) return; live=true; Store.listen(this); renderAsync();
+    final Context ac=getContext().getApplicationContext();
+    ADOPT.execute(() -> { if (Store.adoptSaved(ac)) Store.notifyChanged(); }); }   // v10.12: files saved in Movies/Music/YouTube Ultra always show up here (throttled & serialized)
+  void stop(){ if (!live) return; live=false; Store.unlisten(this); h.removeCallbacksAndMessages(null); pending=false; }
+  @Override public void changed(){ h.post(() -> { if (!live || pending) return; pending=true; h.postDelayed(() -> { pending=false; if (live) render(); }, 300); }); }   // called from download threads: touch state on the main thread only
+  void renderAsync(){
+    final Context c=getContext();
+    if (Store.isLoaded()) { render(); return; }
+    final int seq=++loadSeq;
+    loadingList=true;
+    if (list.getChildCount()==0) {
+      TextView tv=Ui.text(c,"Loading downloads…",14,SUB,false);
+      tv.setGravity(Gravity.CENTER); tv.setPadding(Ui.dp(c,24),Ui.dp(c,64),Ui.dp(c,24),Ui.dp(c,24));
+      list.addView(tv);
+    }
+    final Runnable timeout=() -> {
+      if (!live || seq!=loadSeq || !loadingList) return;
+      loadingList=false; list.removeAllViews();
+      LinearLayout box=new LinearLayout(c); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER_HORIZONTAL); box.setPadding(Ui.dp(c,24),Ui.dp(c,64),Ui.dp(c,24),Ui.dp(c,24));
+      TextView m=Ui.text(c,"Couldn't load downloads in time.",14,SUB,false); m.setGravity(Gravity.CENTER); box.addView(m);
+      Button r=Ui.button(c,"Retry"); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.topMargin=Ui.dp(c,12);
+      r.setOnClickListener(v -> renderAsync()); box.addView(r,lp); list.addView(box);
+    };
+    h.postDelayed(timeout, LOAD_TIMEOUT_MS);
+    final Context ac=c.getApplicationContext();
+    ADOPT.execute(() -> {
+      final List<Store.Item> all=Store.all(ac);
+      h.post(() -> {
+        if (!live || seq!=loadSeq) return;
+        h.removeCallbacks(timeout); loadingList=false;
+        renderItems(all);
+      });
+    });
+  }
   void thumb(final Store.Item it, final ImageView iv){ final String f=it.thumb; iv.setTag(f); if (f==null || f.isEmpty()) return; Bitmap b=THUMBS.get(f); if (b!=null) { iv.setImageBitmap(b); return; }
     final int tw=Ui.dp(getContext(),160), th=Ui.dp(getContext(),90);
     DECODE.execute(() -> { try { Bitmap got=THUMBS.get(f); if (got==null) { if (!new File(f).exists()) return; BitmapFactory.Options o=new BitmapFactory.Options(); o.inJustDecodeBounds=true; BitmapFactory.decodeFile(f,o);
@@ -36,8 +68,15 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
   /** Everything that decides which views the list has; a download's percent/speed/size is not part of it. */
   String shape(List<Store.Item> all, Context c){ StringBuilder b=new StringBuilder(256); b.append(P.dark).append('\n');
     for (Store.Item it: all) b.append(it.id).append('|').append(it.status).append('|').append(it.title).append('|').append(it.label).append('|').append(it.thumb).append('|').append(it.channel).append('|').append(it.error).append('\n'); return b.toString(); }
-  public void render(){ final Context c=getContext(); Ui.Pal np=Ui.pal(c); if (np.dark!=P.dark){ P=np; TXT=P.text; SUB=P.sub; setBackgroundColor(P.bg); } List<Store.Item> all=Store.all(c);
+  public void render(){ final Context c=getContext(); renderItems(Store.all(c)); }
+  void renderItems(List<Store.Item> all){ final Context c=getContext(); Ui.Pal np=Ui.pal(c); boolean themeChanged=(np.dark!=P.dark); if (themeChanged){ P=np; TXT=P.text; SUB=P.sub; setBackgroundColor(P.bg); }
+    long ver=Store.version();
+    if (!themeChanged && ver==lastVersion && shape!=null && rows.size()>0) {
+      for (Store.Item it: all) { RowRef r=rows.get(it.id); if (r==null) continue; String st=statusText(it); if (!st.contentEquals(r.status.getText())) r.status.setText(st); if (r.bar!=null) r.bar.setProgress(it.progress, running(it)); }
+      return;
+    }
     String sh=shape(all,c);
+    lastVersion=ver;
     if (sh.equals(shape) && rows.size()>0) { for (Store.Item it: all) { RowRef r=rows.get(it.id); if (r==null) continue; String st=statusText(it); if (!st.contentEquals(r.status.getText())) r.status.setText(st); if (r.bar!=null) r.bar.setProgress(it.progress, running(it)); } return; }   // a progress tick: update in place, no rebuild (keeps the scroll position and an open ⋮ menu)
     shape=sh; rows.clear(); final int sy=sv.getScrollY(); list.removeAllViews(); sv.post(() -> sv.scrollTo(0, sy));
     if (all.isEmpty()){ LinearLayout e=new LinearLayout(c); e.setOrientation(LinearLayout.VERTICAL); e.setGravity(Gravity.CENTER_HORIZONTAL); e.setPadding(Ui.dp(c,24),Ui.dp(c,96),Ui.dp(c,24),0);

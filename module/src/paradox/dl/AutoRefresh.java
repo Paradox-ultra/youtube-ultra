@@ -5,7 +5,7 @@ import android.app.Activity; import android.app.Application; import android.os.*
  *  is playing (no video, no miniplayer, not in Shorts), so background play and a paused video are never interrupted.
  *  Switch: key "ytultra_auto_refresh" (on by default). Never throws. */
 public final class AutoRefresh {
-  static final String TAG="YouTubeUltra", KEY="ytultra_auto_refresh"; static final long AWAY_MS=5000;
+  static final String TAG="YouTubeUltra", KEY="ytultra_auto_refresh"; static final long AWAY_MS=60000;
   static int started; static long leftAt; static boolean registered; static final Handler h=new Handler(Looper.getMainLooper());
   static void install(final Activity main){ try {
       if (registered || main==null) return; registered=true; started=1;
