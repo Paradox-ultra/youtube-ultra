@@ -2,6 +2,7 @@ package paradox.dl;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
@@ -18,16 +19,22 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Adds Transcript and Summary to every per-video ⋮ menu (feed, search, related, subscriptions,
- * Shorts). Called from ajuq.bc() (the bottom-sheet menu builder) right after anddea's own
+ * Customizes per-video ⋮ menus (feed, search, related, subscriptions, Shorts):
+ * - Adds Transcript and Summary at the top of per-video ⋮ menus (when enabled).
+ * - On normal video ⋮ menus (not Shorts): restores a functional Download row immediately below
+ *   "Save to Watch Later" wired to {@link DownloadActivity}, deduplicating any stock/placeholder
+ *   Download row, and removes the "Report" entry.
+ * Called from ajuq.bc() (the bottom-sheet menu builder) right after anddea's own
  * CustomActionsPatch.addFlyoutMenu. Items are built by ajuq.buildParadoxItem, a copy of anddea's
  * buildFlyoutMenu that takes label, icon and action from {@link Item}.
  */
 public final class MenuHook {
   private static final String TAG = "ParadoxMenu";
+  private static final int ICON_DOWNLOAD_KIND = -1;
 
   private MenuHook() {}
 
@@ -62,13 +69,14 @@ public final class MenuHook {
       if (ctx == null || sheet == null || items == null) return;
       boolean showTranscript = Ultra.flag(ctx, ActionBarHook.PREF_SHOW_TRANSCRIPT, true);
       boolean showSummary = Ultra.flag(ctx, ActionBarHook.PREF_SHOW_SUMMARY, true);
-      if (!showTranscript && !showSummary) return;
+      boolean isShorts = Probe.shortsOpen();
+      if (isShorts && !showTranscript && !showSummary) return;
 
       List<?> entries = menuEntries(field(sheet, "aj"));
       if (entries == null || entries.isEmpty()) return;
       String found = pickVideoId(entries);
       // The Shorts player menu carries no id: it is about the Short on screen.
-      if (found == null && Probe.shortsOpen()) found = shortsVideoId();
+      if (found == null && isShorts) found = shortsVideoId();
       if (found == null || found.isEmpty()) return;   // not a video menu (channel, playlist, ...)
       final String vid = found;
 
@@ -78,29 +86,157 @@ public final class MenuHook {
       if (build == null || add == null) return;
 
       int color = Ui.dark(ctx) ? 0xFFFFFFFF : 0xFF0F0F0F;
-      List<Item> mine = new ArrayList<>();
+      List<Item> topItems = new ArrayList<>();
       if (showTranscript) {
-        mine.add(new Item(ActionBarHook.str(ctx, "ytultra_action_transcript", "Transcript"),
+        topItems.add(new Item(ActionBarHook.str(ctx, "ytultra_action_transcript", "Transcript"),
             icon(ctx, ActionBarHook.KIND_TRANSCRIPT, color),
             () -> ActionBarHook.openTranscript(activityOr(ctx), vid, "")));
       }
       if (showSummary) {
-        mine.add(new Item(ActionBarHook.str(ctx, "ytultra_action_summary", "Summary"),
+        topItems.add(new Item(ActionBarHook.str(ctx, "ytultra_action_summary", "Summary"),
             icon(ctx, ActionBarHook.KIND_SUMMARY, color),
             () -> SummaryHandoff.openSummary(activityOr(ctx), vid, "", "")));
       }
+
+      Map<String, Runnable> pending = new LinkedHashMap<>();
+      for (Item it : topItems) pending.put(it.label, it.action);
+
+      // Insert in reverse at the top so the order is Transcript, Summary.
+      for (int i = topItems.size() - 1; i >= 0; i--) {
+        Object item = present(build.invoke(sheet, template, topItems.get(i)));
+        if (item != null) add.invoke(items, 0, item);
+      }
+
+      // Normal video overflow menu only (do not alter Shorts overflow menu):
+      // remove Report, deduplicate any existing/placeholder Download row, and insert our
+      // functional Download row immediately below "Save to Watch Later".
+      if (!isShorts && items instanceof List) {
+        @SuppressWarnings("unchecked")
+        List<Object> list = (List<Object>) items;
+        String downloadLabel = ActionBarHook.str(ctx, "ytultra_action_download", "Download");
+        Runnable downloadAction = () -> openDownload(activityOr(ctx), vid);
+        Item downloadEntry = new Item(downloadLabel, icon(ctx, ICON_DOWNLOAD_KIND, color), downloadAction);
+        Object downloadRow = present(build.invoke(sheet, template, downloadEntry));
+        if (downloadRow != null) {
+          applyVideoMenuLayout(list, downloadRow);
+          pending.put(downloadLabel, downloadAction);
+        } else {
+          // Even if building the row somehow failed, still honor Report removal.
+          removeReportRows(list);
+        }
+      }
+
       synchronized (PENDING) {
         PENDING.clear();
-        for (Item it : mine) PENDING.put(it.label, it.action);
-      }
-      // Insert in reverse at the top so the order is Transcript, Summary.
-      for (int i = mine.size() - 1; i >= 0; i--) {
-        Object item = present(build.invoke(sheet, template, mine.get(i)));
-        if (item != null) add.invoke(items, 0, item);
+        PENDING.putAll(pending);
       }
     } catch (Throwable t) {
       Log.w(TAG, "menu items failed", t);
     }
+  }
+
+  /**
+   * Opens the existing YouTube Ultra {@link DownloadActivity} sheet for the given video ID.
+   * Reuses the same ACTION_SEND / EXTRA_TEXT contract used by IntentUtils.
+   */
+  public static void openDownload(Context ctx, String vid) {
+    if (ctx == null || vid == null || vid.isEmpty()) return;
+    Intent i = new Intent(Intent.ACTION_SEND);
+    i.setType("text/plain");
+    i.setClassName(ctx.getPackageName(), DownloadActivity.class.getName());
+    i.putExtra(Intent.EXTRA_TEXT, "https://www.youtube.com/watch?v=" + vid);
+    if (!(ctx instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    ctx.startActivity(i);
+  }
+
+  static boolean isReportLabel(String label) {
+    if (label == null) return false;
+    String s = label.trim();
+    return s.equalsIgnoreCase("Report") || s.equalsIgnoreCase("Report video");
+  }
+
+  static boolean isWatchLaterLabel(String label) {
+    if (label == null) return false;
+    return label.trim().toLowerCase(Locale.ROOT).contains("watch later");
+  }
+
+  static boolean isDownloadLabel(String label) {
+    if (label == null) return false;
+    String s = label.trim().toLowerCase(Locale.ROOT);
+    return s.equals("download")
+        || s.equals("download video")
+        || s.equals("downloaded")
+        || s.equals("downloading…")
+        || s.equals("downloading...")
+        || s.equals("loading downloads state…")
+        || s.equals("loading downloads state...");
+  }
+
+  static int findDownloadInsertIndex(List<String> labels) {
+    for (int i = 0; i < labels.size(); i++) {
+      if (isWatchLaterLabel(labels.get(i))) return i + 1;
+    }
+    for (int i = 0; i < labels.size(); i++) {
+      String l = labels.get(i);
+      if (l != null && l.trim().toLowerCase(Locale.ROOT).equals("save to playlist")) return i;
+    }
+    for (int i = 0; i < labels.size(); i++) {
+      String l = labels.get(i);
+      if (l != null && l.trim().toLowerCase(Locale.ROOT).equals("share")) return i;
+    }
+    for (int i = 0; i < labels.size(); i++) {
+      String l = labels.get(i);
+      if (l != null && l.trim().toLowerCase(Locale.ROOT).equals("play next in queue")) return i + 1;
+    }
+    return Math.min(2, labels.size());
+  }
+
+  static void removeReportRows(List<Object> list) {
+    for (int i = list.size() - 1; i >= 0; i--) {
+      if (isReportLabel(rowLabel(list.get(i)))) list.remove(i);
+    }
+  }
+
+  static void applyVideoMenuLayout(List<Object> list, Object downloadRow) {
+    List<String> labels = new ArrayList<>(list.size());
+    for (int i = list.size() - 1; i >= 0; i--) {
+      String lbl = rowLabel(list.get(i));
+      if (isReportLabel(lbl) || isDownloadLabel(lbl)) {
+        list.remove(i);
+      }
+    }
+    for (int i = 0; i < list.size(); i++) {
+      labels.add(rowLabel(list.get(i)));
+    }
+    int insertAt = findDownloadInsertIndex(labels);
+    if (insertAt < 0) insertAt = 0;
+    if (insertAt > list.size()) insertAt = list.size();
+    list.add(insertAt, downloadRow);
+  }
+
+  static String rowLabel(Object row) {
+    if (row == null) return null;
+    if (row instanceof CharSequence) return row.toString();
+    // Lajul inherits its display title in field c on its superclass Lusb.
+    Object cVal = field(row, "c");
+    if (cVal instanceof CharSequence) {
+      String s = cVal.toString();
+      if (!s.trim().isEmpty()) return s;
+    }
+    for (Class<?> c = row.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+      for (Field f : c.getDeclaredFields()) {
+        if (f.getType() != String.class || Modifier.isStatic(f.getModifiers())) continue;
+        try {
+          f.setAccessible(true);
+          Object v = f.get(row);
+          if (v instanceof String) {
+            String s = (String) v;
+            if (!s.trim().isEmpty()) return s;
+          }
+        } catch (Throwable ignored) {}
+      }
+    }
+    return null;
   }
 
   /** Labels of the items added to the menu being built, with their actions. */
@@ -424,7 +560,9 @@ public final class MenuHook {
       bmp = ICON_CACHE.get(key);
       if (bmp == null || bmp.isRecycled()) {
         bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-        Drawable d = new ActionBarHook.ActionIcon(kind, color, false);
+        Drawable d = kind == ICON_DOWNLOAD_KIND
+            ? new Ui.Icon(Ui.I_DOWNLOAD, color)
+            : new ActionBarHook.ActionIcon(kind, color, false);
         d.setBounds(0, 0, px, px);
         d.draw(new Canvas(bmp));
         if (ICON_CACHE.size() > 16) ICON_CACHE.clear();

@@ -7,7 +7,7 @@ import java.security.MessageDigest;
  *  Fails open: if the signature can't be read, nothing happens. */
 public final class Guard {
   /** Release signing certificate (SHA-256 of its DER). v10.21 moved to a new key (CN=YouTube Ultra, O=Paradox); v10.20 and older used 0a78f9ca…ad62. */
-  public static final String CERT_SHA256="9992fc2f6eb9c14905a4d7b6d55eb93b92946094c2eab4e11b4424b84368c3df";
+  public static final String CERT_SHA256="4bd579975a6a07bfb2543d7d9cfaf0d162f815edb0874a3029031d0434c3f000";
   public static final String OFFICIAL="https://github.com/Paradox-ultra/youtube-ultra/releases/latest";
   static final String TAG="ParadoxGuard";
   static volatile int state; // 0 unchecked, 1 genuine/unknown, 2 modified
