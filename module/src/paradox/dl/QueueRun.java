@@ -9,6 +9,8 @@ public final class QueueRun {
   private static QueueStore st; private static File stDir;
   static volatile String list, id; static volatile boolean online;
   static final ExecutorService IO=Executors.newFixedThreadPool(2, r -> { Thread t=new Thread(r,"ytultra-queue-io"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY+1); return t; });
+  /** Network-only pool for oEmbed metadata lookups so slow/hung HTTP requests never starve local Queue/Watch later loads on IO. */
+  static final ExecutorService NET=Executors.newFixedThreadPool(2, r -> { Thread t=new Thread(r,"ytultra-queue-net"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
   private static final Set<String> META_INFLIGHT=Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
   private static final Set<String> ADD_INFLIGHT=Collections.newSetFromMap(new ConcurrentHashMap<String,Boolean>());
   private static final Map<String,String[]> META_CACHE=Collections.synchronizedMap(new LinkedHashMap<String,String[]>(64, 0.75f, true){
@@ -65,7 +67,7 @@ public final class QueueRun {
   }
   static void fetchMetaAsync(final QueueStore s, final String name, final String vid, final String knownTitle){
     if (!META_INFLIGHT.add(vid)) return;
-    IO.execute(() -> {
+    NET.execute(() -> {
       try {
         String[] m=meta(vid);
         boolean changed=false;

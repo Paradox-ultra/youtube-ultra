@@ -29,8 +29,8 @@ public class QueueActivity extends Activity implements Store.Listener {
     setContentView(root); Ui.themed(this); Ui.onInsets(sv,(tp,bt,l,r) -> sv.setPadding(l,0,r,bt)); }
   TextView tab(final String name){ TextView t=Ui.medium(this,"",15,P.sub); t.setGravity(Gravity.CENTER); t.setOnClickListener(v -> { if (cur.equals(name)) return; cur=name; lastShape=null; loadAsync(false); }); return t; }
   @Override protected void onResume(){ super.onResume(); alive=true; Store.listen(this); loadAsync(false); }
-  @Override protected void onPause(){ super.onPause(); alive=false; Store.unlisten(this); h.removeCallbacksAndMessages(null); pending=false; }
-  @Override protected void onDestroy(){ super.onDestroy(); alive=false; h.removeCallbacksAndMessages(null); }
+  @Override protected void onPause(){ super.onPause(); alive=false; loading=false; loadSeq++; Store.unlisten(this); h.removeCallbacksAndMessages(null); pending=false; }
+  @Override protected void onDestroy(){ super.onDestroy(); alive=false; loading=false; loadSeq++; h.removeCallbacksAndMessages(null); }
   boolean pending;
   /** Coalesced to one refresh per 500 ms so download progress ticks never cause flicker. */
   @Override public void changed(){ h.post(() -> { if (!alive || pending) return; pending=true; h.postDelayed(() -> { pending=false; if (alive && !isFinishing()) loadAsync(false); }, 500); }); }

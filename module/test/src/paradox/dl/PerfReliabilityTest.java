@@ -129,6 +129,77 @@ public class PerfReliabilityTest {
         Resolve.CACHE.clear();
       }
 
+      // 9. QueueRun.NET saturation must NEVER block QueueRun.IO local store loads (v10.28 head-of-line fix)
+      {
+        final CountDownLatch releaseNet = new CountDownLatch(1);
+        final CountDownLatch netStarted = new CountDownLatch(2);
+        for (int i = 0; i < 2; i++) {
+          QueueRun.NET.execute(() -> {
+            netStarted.countDown();
+            try { releaseNet.await(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+          });
+        }
+        check(netStarted.await(2, TimeUnit.SECONDS), "both QueueRun.NET workers occupied");
+        final CountDownLatch ioDone = new CountDownLatch(1);
+        long t0 = System.nanoTime();
+        QueueRun.IO.execute(() -> {
+          qs.snapshot(QueueStore.LATER);
+          ioDone.countDown();
+        });
+        boolean completedFast = ioDone.await(1, TimeUnit.SECONDS);
+        long elapsedMs = (System.nanoTime() - t0) / 1_000_000L;
+        releaseNet.countDown();
+        check(completedFast && elapsedMs < 1000, "QueueRun.IO snapshot load completes immediately while QueueRun.NET is saturated (" + elapsedMs + "ms)");
+      }
+
+      // 10. QueueRun.meta handles null/empty video IDs safely without network calls
+      {
+        String[] mNull = QueueRun.meta(null);
+        String[] mEmpty = QueueRun.meta("");
+        check(mNull != null && mNull.length == 2 && mNull[0] == null && mNull[1] == null, "QueueRun.meta(null) returns {null,null}");
+        check(mEmpty != null && mEmpty.length == 2 && mEmpty[0] == null && mEmpty[1] == null, "QueueRun.meta(\"\") returns {null,null}");
+      }
+
+      // 11. Rapid concurrent Watch Later add/remove/snapshot/reload (no deadlock, persists across reload)
+      {
+        QueueStore cqs2 = new QueueStore(Files.createTempDirectory(tmp, "conc").toFile());
+        final CountDownLatch start2 = new CountDownLatch(1);
+        final CountDownLatch allDone = new CountDownLatch(4);
+        final AtomicInteger errors = new AtomicInteger();
+        for (int t = 0; t < 2; t++) {
+          final int tid = t;
+          new Thread(() -> {
+            try {
+              start2.await();
+              for (int i = 0; i < 15; i++) {
+                String id = String.format("WlTest%02d_%02d", tid, i);
+                cqs2.add(QueueStore.LATER, id, "Title " + i, "Ch");
+                if (i % 3 == 0) cqs2.remove(QueueStore.LATER, id);
+              }
+            } catch (Throwable ex) { errors.incrementAndGet(); }
+            finally { allDone.countDown(); }
+          }).start();
+        }
+        for (int t = 0; t < 2; t++) {
+          new Thread(() -> {
+            try {
+              start2.await();
+              for (int i = 0; i < 20; i++) {
+                QueueStore.Snapshot sn = cqs2.snapshot(QueueStore.LATER);
+                if (sn.laterSize != sn.entries.size()) errors.incrementAndGet();
+              }
+            } catch (Throwable ex) { errors.incrementAndGet(); }
+            finally { allDone.countDown(); }
+          }).start();
+        }
+        start2.countDown();
+        check(allDone.await(10, TimeUnit.SECONDS), "concurrent QueueStore add/remove/snapshot finished without deadlock");
+        check(errors.get() == 0, "concurrent QueueStore operations had zero errors/inconsistencies");
+        int beforeReload = cqs2.size(QueueStore.LATER);
+        cqs2.reload();
+        check(cqs2.size(QueueStore.LATER) == beforeReload && beforeReload == 20, "concurrent QueueStore state persists across reload (" + beforeReload + ")");
+      }
+
       System.out.println("PerfReliabilityTest: " + pass + " passed, " + fail + " failed");
       if (fail > 0) System.exit(1);
     } finally {

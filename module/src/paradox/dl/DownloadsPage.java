@@ -23,7 +23,7 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
   public void padInsets(){ Ui.onInsets(sv,(t,bt,l,r) -> sv.setPadding(l,0,r,bt)); }
   @Override protected void onAttachedToWindow(){ super.onAttachedToWindow(); start(); }
   @Override protected void onDetachedFromWindow(){ stop(); super.onDetachedFromWindow(); }
-  @Override protected void onWindowVisibilityChanged(int v){ super.onWindowVisibilityChanged(v); if (v==VISIBLE && isAttachedToWindow()) { start(); render(); } }
+  @Override protected void onWindowVisibilityChanged(int v){ super.onWindowVisibilityChanged(v); if (v==VISIBLE && isAttachedToWindow()) { start(); if (Store.isLoaded()) render(); else renderAsync(); } }
   void start(){ if (live) return; live=true; Store.listen(this); renderAsync();
     final Context ac=getContext().getApplicationContext();
     ADOPT.execute(() -> { if (Store.adoptSaved(ac)) Store.notifyChanged(); }); }   // v10.12: files saved in Movies/Music/YouTube Ultra always show up here (throttled & serialized)
@@ -49,7 +49,7 @@ public class DownloadsPage extends FrameLayout implements Store.Listener {
     };
     h.postDelayed(timeout, LOAD_TIMEOUT_MS);
     final Context ac=c.getApplicationContext();
-    ADOPT.execute(() -> {
+    QueueRun.IO.execute(() -> {
       final List<Store.Item> all=Store.all(ac);
       h.post(() -> {
         if (!live || seq!=loadSeq) return;

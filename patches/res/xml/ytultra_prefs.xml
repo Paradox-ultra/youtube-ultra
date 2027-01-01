@@ -169,7 +169,7 @@
         </PreferenceScreen>
         </PreferenceCategory>
   <PreferenceCategory android:title="About">
-    <Preference android:title="YouTube Ultra 10.13" android:key="ytultra_about" android:selectable="false"/>
+    <Preference android:title="YouTube Ultra 10.28" android:key="ytultra_about" android:selectable="false"/>
     <Preference android:title="All advanced settings" android:key="ytultra_all_rvx" android:persistent="false" app:iconSpaceReserved="false">
       <intent android:targetPackage="app.paradox.youtube" android:targetClass="com.google.android.libraries.social.licenses.LicenseActivity" android:data="revanced_settings_intent"/>
     </Preference>
